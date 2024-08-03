@@ -1,0 +1,77 @@
+<?php
+
+use App\Http\Controllers\ProfileController;
+use Illuminate\Support\Facades\Route;
+
+/*
+|--------------------------------------------------------------------------
+| Web Routes
+|--------------------------------------------------------------------------
+|
+| Here is where you can register web routes for your application. These
+| routes are loaded by the RouteServiceProvider and all of them will
+| be assigned to the "web" middleware group. Make something great!
+|
+*/
+
+Route::get('/', function () {
+    return view('welcome');
+});
+Route::get('accueil', function () {
+    return view('accueil');
+});
+
+Route::get('/dashboard', function () {
+    return view('dashboard');
+})->middleware(['auth', 'verified'])->name('dashboard');
+
+Route::middleware('auth')->group(function () {
+    Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
+    Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
+    Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
+});
+
+require __DIR__.'/auth.php';
+use App\Http\Controllers\ProductController;
+
+Route::resource('products', ProductController::class);
+// routes/web.php
+
+Route::get('/products/create', [ProductController::class, 'create'])->name('products.create');
+// routes/web.php
+
+Route::post('/products', [ProductController::class, 'store'])->name('products.store');
+
+// Route pour afficher le formulaire de retrait de produit
+Route::get('/exit-product', [ProductController::class, 'showExitForm'])->name('products.exit.form');
+
+// Route pour traiter le formulaire de retrait de produit
+Route::post('/products/decrement', [ProductController::class, 'decrement'])->name('products.decrement');
+
+
+Route::get('products/{product}/edit', [ProductController::class, 'edit'])->name('products.edit');
+Route::put('products/{product}', [ProductController::class, 'update'])->name('products.update');
+
+Route::get('/products', [ProductController::class, 'index'])->name('products.index');
+
+// Route pour afficher les catégories
+Route::get('/categories', [ProductController::class, 'showCategories'])->name('categories.index');
+
+// Route pour afficher les produits d'une catégorie spécifique
+Route::get('/categories/{category}', [ProductController::class, 'showProductsByCategory'])->name('categories.products');
+
+Route::get('/history', [ProductController::class, 'showHistory'])->name('history');
+
+Route::get('/history/filter', [ProductController::class, 'showHistory'])->name('history.filter')->middleware('auth');
+Route::get('/transactions', [ProductController::class, 'showHistory'])->name('transactions.index');
+
+use App\Http\Controllers\StatisticsController;
+
+Route::get('/statistics', [StatisticsController::class, 'showStatistics']);
+Route::get('/chart', function () {
+    return redirect('/charts/generate_chart.php');
+});
+
+use App\Http\Controllers\ChartController;
+
+Route::get('/chart/pie', [ChartController::class, 'showPieChart']);

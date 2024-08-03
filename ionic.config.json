@@ -1,0 +1,7 @@
+{
+  "name": "chu",
+  "integrations": {
+    "capacitor": {}
+  },
+  "type": "custom"
+}
