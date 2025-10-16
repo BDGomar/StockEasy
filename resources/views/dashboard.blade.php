@@ -217,6 +217,12 @@
         #cat{
             background: rgb(163, 131, 195);
         }
+        #invoices{
+            background: #28a745;
+        }
+        #reference{
+            background: #17a2b8;
+        }
         .bg-light {
     background-color: white !important; /* Remplacez par la couleur désirée */
 }
@@ -331,6 +337,10 @@
                         <i class="fa-solid fa-chart-bar icon"></i>
                         <span>Statistiques</span>
                     </button>
+                    <button class="btn-square" onclick="loadContent('invoices')" id="invoices">
+                        <i class="fa-solid fa-file-invoice icon"></i>
+                        <span>Factures</span>
+                    </button>
                 </div>
                 <!-- Group 2 (right) -->
                 <div class="button-group">
@@ -349,6 +359,10 @@
                     <button class="btn-square" onclick="loadContent('category')" id="cat">
                         <i class="fa-solid fa-tags icon"></i>
                         <span>Catégorie</span>
+                    </button>
+                    <button class="btn-square" onclick="loadContent('reference')" id="reference">
+                        <i class="fa-solid fa-barcode icon"></i>
+                        <span>Référence</span>
                     </button>
                 </div>
             </div>
@@ -497,6 +511,9 @@
                             });
                         }
                     }
+                    
+                    // Réattacher les événements pour les boutons d'export
+                    attachExportButtons();
                 }, 100);
             })
             .catch(error => {
@@ -519,6 +536,12 @@
             .then(response => response.text())
             .then(html => {
                 document.getElementById('main-content').innerHTML = html;
+                // Initialiser le compteur de clients après le chargement du contenu
+                setTimeout(() => {
+                    if (typeof updateClientCount === 'function') {
+                        updateClientCount();
+                    }
+                }, 100);
             });
     }else if (section === 'bilan') {
     fetch('/bilans')
@@ -526,7 +549,27 @@
         .then(html => {
             document.getElementById('main-content').innerHTML = html;
         });
-}
+    }else if (section === 'invoices') {
+        fetch('/invoices')
+            .then(response => response.text())
+            .then(html => {
+                document.getElementById('main-content').innerHTML = html;
+                // Initialiser le filtre de date après le chargement du contenu
+                setTimeout(() => {
+                    if (typeof initializeDateFilter === 'function') {
+                        initializeDateFilter();
+                    }
+                }, 100);
+            });
+    }else if (section === 'reference') {
+        // Pour l'instant, afficher un message de développement
+        document.getElementById('main-content').innerHTML = 
+            '<div style="padding: 40px; text-align: center;">' +
+            '<h2>Gestion des Références</h2>' +
+            '<p>Cette fonctionnalité est en cours de développement.</p>' +
+            '<p>Ici vous pourrez gérer les références des produits.</p>' +
+            '</div>';
+    }
     }
 
     // Fonctions pour la gestion des catégories
@@ -1083,6 +1126,1607 @@
                 row.hide();
             }
         });
+    }
+
+    // Fonctions d'export pour le dashboard
+    function printTable() {
+        console.log('Fonction printTable appelée');
+        
+        // Créer une version imprimable
+        const printWindow = window.open('', '_blank');
+        
+        // Chercher le tableau dans le main-content
+        const mainContent = document.getElementById('main-content');
+        const table = mainContent.querySelector('.products-table') || mainContent.querySelector('table');
+        
+        console.log('Tableau trouvé:', table);
+        
+        if (!table) {
+            alert('Aucun tableau à imprimer trouvé dans le contenu principal');
+            printWindow.close();
+            return;
+        }
+        
+        const tableClone = table.cloneNode(true);
+        
+        // Supprimer les boutons d'action pour l'impression
+        const actionCells = tableClone.querySelectorAll('td:last-child');
+        actionCells.forEach(cell => {
+            if (cell.querySelector('.btn-warning, .btn-danger, .btn-primary')) {
+                cell.innerHTML = '-';
+            }
+        });
+
+        // Vérifier que le tableau a du contenu
+        const rows = tableClone.querySelectorAll('tbody tr');
+        console.log('Nombre de lignes trouvées:', rows.length);
+        
+        if (rows.length === 0) {
+            alert('Le tableau ne contient aucune donnée à imprimer');
+            printWindow.close();
+            return;
+        }
+
+        printWindow.document.write(`
+            <!DOCTYPE html>
+            <html>
+            <head>
+                <title>Liste des Produits</title>
+                <style>
+                    body { 
+                        font-family: Arial, sans-serif; 
+                        margin: 20px; 
+                        color: #333;
+                    }
+                    h1 { 
+                        text-align: center; 
+                        color: #1976d2; 
+                        margin-bottom: 30px;
+                    }
+                    table { 
+                        width: 100%; 
+                        border-collapse: collapse; 
+                        margin-top: 20px; 
+                        box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+                    }
+                    th, td { 
+                        border: 1px solid #ddd; 
+                        padding: 12px; 
+                        text-align: left; 
+                    }
+                    th { 
+                        background-color: #1976d2; 
+                        color: white; 
+                        font-weight: bold; 
+                        text-transform: uppercase;
+                        letter-spacing: 0.5px;
+                    }
+                    tr:nth-child(even) { 
+                        background-color: #f9f9f9; 
+                    }
+                    tr:hover { 
+                        background-color: #e3f2fd; 
+                    }
+                    .low-stock { 
+                        background-color: #ffebee !important; 
+                        color: #c62828 !important; 
+                    }
+                    .category-name { 
+                        font-weight: bold; 
+                        padding: 4px 8px; 
+                        border-radius: 4px; 
+                        font-size: 12px; 
+                    }
+                    .print-info {
+                        text-align: center;
+                        margin-bottom: 20px;
+                        color: #666;
+                        font-size: 14px;
+                    }
+                    @media print {
+                        body { margin: 0; }
+                        .print-info { display: none; }
+                    }
+                </style>
+            </head>
+            <body>
+                <h1>Liste des Produits</h1>
+                <div class="print-info">
+                    Généré le ${new Date().toLocaleDateString('fr-FR')} à ${new Date().toLocaleTimeString('fr-FR')}
+                </div>
+                ${tableClone.outerHTML}
+            </body>
+            </html>
+        `);
+        
+        printWindow.document.close();
+        printWindow.focus();
+        printWindow.print();
+    }
+
+    // Fonction d'impression spécifique pour les factures
+    function printInvoicesTable() {
+        console.log('Fonction printInvoicesTable appelée');
+        
+        // Créer une version imprimable
+        const printWindow = window.open('', '_blank');
+        
+        // Chercher le tableau dans le main-content
+        const mainContent = document.getElementById('main-content');
+        const table = mainContent.querySelector('.table') || mainContent.querySelector('table');
+        
+        console.log('Tableau de factures trouvé:', table);
+        
+        if (!table) {
+            alert('Aucun tableau de factures à imprimer trouvé');
+            printWindow.close();
+            return;
+        }
+        
+        const tableClone = table.cloneNode(true);
+        
+        // Modifier l'en-tête du tableau pour afficher "Liste des factures"
+        const thead = tableClone.querySelector('thead');
+        if (thead) {
+            thead.innerHTML = `
+                <tr>
+                    <th colspan="6" style="text-align: center; font-size: 18px; padding: 20px; background-color: #1976d2; color: white;">
+                        Liste des factures
+                    </th>
+                </tr>
+                <tr>
+                    <th>Produit</th>
+                    <th>Client</th>
+                    <th>Quantité</th>
+                    <th>Prix unitaire</th>
+                    <th>Total</th>
+                    <th>Date</th>
+                </tr>
+            `;
+        }
+
+        printWindow.document.write(`
+            <!DOCTYPE html>
+            <html>
+            <head>
+                <title>Liste des Factures</title>
+                <style>
+                    body { 
+                        font-family: Arial, sans-serif; 
+                        margin: 20px; 
+                        color: #333;
+                    }
+                    table { 
+                        width: 100%; 
+                        border-collapse: collapse; 
+                        margin-top: 20px; 
+                        box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+                    }
+                    th, td { 
+                        border: 1px solid #ddd; 
+                        padding: 12px; 
+                        text-align: left; 
+                    }
+                    th { 
+                        background-color: #1976d2; 
+                        color: white; 
+                        font-weight: bold; 
+                        text-transform: uppercase;
+                        letter-spacing: 0.5px;
+                    }
+                    tr:nth-child(even) { 
+                        background-color: #f9f9f9; 
+                    }
+                    .print-info {
+                        text-align: center;
+                        margin-bottom: 20px;
+                        color: #666;
+                        font-size: 14px;
+                    }
+                    @media print {
+                        body { margin: 0; }
+                        .print-info { display: none; }
+                    }
+                </style>
+            </head>
+            <body>
+                <div class="print-info">
+                    Généré le ${new Date().toLocaleDateString('fr-FR')} à ${new Date().toLocaleTimeString('fr-FR')}
+                </div>
+                ${tableClone.outerHTML}
+            </body>
+            </html>
+        `);
+        
+        printWindow.document.close();
+        printWindow.focus();
+        printWindow.print();
+    }
+
+    function exportToPDF() {
+        console.log('Fonction exportToPDF appelée');
+        
+        // Initialiser jsPDF
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF();
+        
+        // En-tête du document
+        doc.setFontSize(20);
+        doc.setFont(undefined, 'bold');
+        doc.text('Liste des Produits', 14, 22);
+        
+        doc.setFontSize(10);
+        doc.setFont(undefined, 'normal');
+        doc.text('Généré le ' + new Date().toLocaleDateString('fr-FR'), 14, 30);
+        
+        // Préparer les données du tableau
+        const tableData = [];
+        const tableColumns = ['Nom', 'Référence', 'Catégorie', 'Quantité', 'Prix'];
+        
+        // Chercher le tableau dans le main-content
+        const mainContent = document.getElementById('main-content');
+        const table = mainContent.querySelector('.products-table') || mainContent.querySelector('table');
+        
+        if (!table) {
+            alert('Aucun tableau trouvé pour l\'export PDF');
+            return;
+        }
+        
+        // Récupérer les données du tableau
+        const rows = table.querySelectorAll('tbody tr');
+        console.log('Nombre de lignes pour PDF:', rows.length);
+        
+        rows.forEach(row => {
+            const cells = row.querySelectorAll('td');
+            if (cells.length >= 5) {
+                const name = cells[0].textContent.trim();
+                const reference = cells[1].textContent.trim();
+                const category = cells[2].textContent.trim();
+                const quantity = cells[3].textContent.trim();
+                const price = cells[4].textContent.trim();
+                
+                tableData.push([name, reference, category, quantity, price]);
+            }
+        });
+        
+        if (tableData.length === 0) {
+            alert('Aucune donnée trouvée pour l\'export PDF');
+            return;
+        }
+        
+        // Générer le tableau PDF
+        doc.autoTable({
+            head: [tableColumns],
+            body: tableData,
+            startY: 40,
+            styles: {
+                fontSize: 9,
+                cellPadding: 3
+            },
+            headStyles: {
+                fillColor: [25, 118, 210],
+                textColor: 255,
+                fontStyle: 'bold'
+            },
+            alternateRowStyles: {
+                fillColor: [245, 245, 245]
+            },
+            columnStyles: {
+                0: { cellWidth: 40 }, // Nom
+                1: { cellWidth: 30 }, // Référence
+                2: { cellWidth: 35 }, // Catégorie
+                3: { cellWidth: 25 }, // Quantité
+                4: { cellWidth: 30 }  // Prix
+            }
+        });
+        
+        // Pied de page
+        const pageCount = doc.internal.getNumberOfPages();
+        for (let i = 1; i <= pageCount; i++) {
+            doc.setPage(i);
+            doc.setFontSize(8);
+            doc.text('Page ' + i + ' sur ' + pageCount, 
+                doc.internal.pageSize.width - 40, 
+                doc.internal.pageSize.height - 10);
+        }
+        
+        // Télécharger le PDF
+        doc.save('liste_produits_' + new Date().toLocaleDateString('fr-FR') + '.pdf');
+    }
+
+    // Fonction pour appliquer le filtre par date des factures
+    function applyDateFilter() {
+        const startDate = document.getElementById('startDate').value;
+        const endDate = document.getElementById('endDate').value;
+        
+        // Chercher le tableau dans le main-content (contenu chargé dynamiquement)
+        const mainContent = document.getElementById('main-content');
+        const table = mainContent.querySelector('.table tbody');
+        
+        if (!table) {
+            alert('Aucun tableau trouvé dans le contenu principal');
+            return;
+        }
+        
+        const rows = table.querySelectorAll('tr');
+        let visibleCount = 0;
+        
+        console.log('Filtrage des factures...');
+        console.log('Date de début:', startDate);
+        console.log('Date de fin:', endDate);
+        console.log('Nombre de lignes à traiter:', rows.length);
+        
+        rows.forEach((row, index) => {
+            const dateCell = row.querySelector('td:last-child'); // Dernière colonne (Date)
+            if (!dateCell) {
+                console.log('Pas de cellule de date trouvée pour la ligne', index);
+                return;
+            }
+            
+            const cellDate = dateCell.textContent.trim();
+            console.log('Date de la facture:', cellDate);
+            
+            const invoiceDate = parseDate(cellDate);
+            console.log('Date parsée:', invoiceDate);
+            
+            let showRow = true;
+            
+            if (startDate) {
+                const startDateObj = new Date(startDate);
+                if (invoiceDate < startDateObj) {
+                    showRow = false;
+                    console.log('Facture masquée: date antérieure à la date de début');
+                }
+            }
+            
+            if (endDate) {
+                const endDateObj = new Date(endDate);
+                if (invoiceDate > endDateObj) {
+                    showRow = false;
+                    console.log('Facture masquée: date postérieure à la date de fin');
+                }
+            }
+            
+            if (showRow) {
+                row.style.display = '';
+                visibleCount++;
+                console.log('Facture visible:', cellDate);
+            } else {
+                row.style.display = 'none';
+            }
+        });
+        
+        console.log('Nombre de factures visibles:', visibleCount);
+        
+        // Afficher un message si aucun résultat
+        showFilterMessage(visibleCount);
+    }
+    
+    // Fonction pour effacer le filtre des factures
+    function clearDateFilter() {
+        document.getElementById('startDate').value = '';
+        document.getElementById('endDate').value = '';
+        
+        // Chercher le tableau dans le main-content (contenu chargé dynamiquement)
+        const mainContent = document.getElementById('main-content');
+        const table = mainContent.querySelector('.table tbody');
+        
+        if (table) {
+            const rows = table.querySelectorAll('tr');
+            rows.forEach(row => {
+                row.style.display = '';
+            });
+            console.log('Filtre effacé, toutes les factures sont visibles');
+        }
+        
+        // Masquer le message de filtre
+        hideFilterMessage();
+    }
+    
+    // Fonction pour parser la date française (dd/mm/yyyy)
+    function parseDate(dateString) {
+        const parts = dateString.split(' ');
+        const datePart = parts[0]; // "dd/mm/yyyy"
+        const [day, month, year] = datePart.split('/');
+        return new Date(year, month - 1, day);
+    }
+    
+    // Fonction pour afficher un message de filtre
+    function showFilterMessage(visibleCount) {
+        // Supprimer l'ancien message s'il existe
+        hideFilterMessage();
+        
+        // Chercher le conteneur dans le main-content
+        const mainContent = document.getElementById('main-content');
+        const container = mainContent.querySelector('.container');
+        const table = mainContent.querySelector('.table-responsive');
+        
+        if (!container || !table) {
+            console.log('Conteneur ou tableau non trouvé pour afficher le message');
+            return;
+        }
+        
+        if (visibleCount === 0) {
+            const messageDiv = document.createElement('div');
+            messageDiv.id = 'filterMessage';
+            messageDiv.className = 'alert alert-warning';
+            messageDiv.style.marginTop = '15px';
+            messageDiv.innerHTML = '<i class="fas fa-exclamation-triangle"></i> Aucune facture trouvée pour la période sélectionnée.';
+            
+            container.insertBefore(messageDiv, table);
+            console.log('Message d\'avertissement affiché: aucune facture trouvée');
+        } else {
+            const messageDiv = document.createElement('div');
+            messageDiv.id = 'filterMessage';
+            messageDiv.className = 'alert alert-info';
+            messageDiv.style.marginTop = '15px';
+            messageDiv.innerHTML = `<i class="fas fa-info-circle"></i> ${visibleCount} facture(s) trouvée(s) pour la période sélectionnée.`;
+            
+            container.insertBefore(messageDiv, table);
+            console.log(`Message d'information affiché: ${visibleCount} factures trouvées`);
+        }
+    }
+    
+    // Fonction pour masquer le message de filtre
+    function hideFilterMessage() {
+        const messageDiv = document.getElementById('filterMessage');
+        if (messageDiv) {
+            messageDiv.remove();
+        }
+    }
+    
+    // Fonction pour initialiser les dates par défaut
+    function initializeDateFilter() {
+        const today = new Date();
+        const thirtyDaysAgo = new Date(today);
+        thirtyDaysAgo.setDate(today.getDate() - 30);
+        
+        const startDateInput = document.getElementById('startDate');
+        const endDateInput = document.getElementById('endDate');
+        
+        if (startDateInput && endDateInput) {
+            endDateInput.value = today.toISOString().split('T')[0];
+            startDateInput.value = thirtyDaysAgo.toISOString().split('T')[0];
+            console.log('Filtre de date initialisé avec les 30 derniers jours');
+        }
+    }
+
+    // Fonction pour rechercher des clients par nom ou téléphone
+    function searchClients() {
+        const searchTerm = document.getElementById('clientSearchInput').value.toLowerCase().trim();
+        
+        // Chercher le tableau dans le main-content (contenu chargé dynamiquement)
+        const mainContent = document.getElementById('main-content');
+        const table = mainContent.querySelector('.client-table tbody');
+        
+        if (!table) {
+            console.log('Tableau des clients non trouvé');
+            return;
+        }
+        
+        const rows = table.querySelectorAll('tr');
+        let visibleCount = 0;
+        
+        console.log('Recherche de clients...');
+        console.log('Terme de recherche:', searchTerm);
+        console.log('Nombre de lignes à traiter:', rows.length);
+        
+        rows.forEach((row, index) => {
+            const nameCell = row.querySelector('td:first-child'); // Première colonne (Nom)
+            const phoneCell = row.querySelector('td:last-child'); // Dernière colonne (Téléphone)
+            
+            if (!nameCell || !phoneCell) {
+                console.log('Cellules non trouvées pour la ligne', index);
+                return;
+            }
+            
+            const clientName = nameCell.textContent.toLowerCase().trim();
+            const clientPhone = phoneCell.textContent.toLowerCase().trim();
+            
+            console.log('Client:', clientName, 'Téléphone:', clientPhone);
+            
+            let showRow = false;
+            
+            if (searchTerm === '') {
+                showRow = true; // Afficher tous si pas de recherche
+            } else {
+                // Rechercher dans le nom ou le téléphone
+                if (clientName.includes(searchTerm) || clientPhone.includes(searchTerm)) {
+                    showRow = true;
+                }
+            }
+            
+            if (showRow) {
+                row.style.display = '';
+                visibleCount++;
+                console.log('Client visible:', clientName);
+            } else {
+                row.style.display = 'none';
+            }
+        });
+        
+        console.log('Nombre de clients visibles:', visibleCount);
+        
+        // Mettre à jour le compteur
+        updateClientCount();
+        
+        // Afficher un message si aucun résultat
+        showClientFilterMessage(visibleCount, searchTerm);
+    }
+    
+    // Fonction pour effacer le filtre des clients
+    function clearClientFilter() {
+        const searchInput = document.getElementById('clientSearchInput');
+        if (searchInput) {
+            searchInput.value = '';
+        }
+        
+        // Chercher le tableau dans le main-content (contenu chargé dynamiquement)
+        const mainContent = document.getElementById('main-content');
+        const table = mainContent.querySelector('.client-table tbody');
+        
+        if (table) {
+            const rows = table.querySelectorAll('tr');
+            rows.forEach(row => {
+                row.style.display = '';
+            });
+            console.log('Filtre des clients effacé, tous les clients sont visibles');
+        }
+        
+        // Mettre à jour le compteur
+        updateClientCount();
+        
+        // Masquer le message de filtre
+        hideClientFilterMessage();
+    }
+    
+    // Fonction pour mettre à jour le compteur de clients
+    function updateClientCount() {
+        const mainContent = document.getElementById('main-content');
+        const table = mainContent.querySelector('.client-table tbody');
+        const countElement = mainContent.querySelector('#clientCount');
+        
+        if (table && countElement) {
+            const visibleRows = table.querySelectorAll('tr[style=""], tr:not([style])');
+            const totalRows = table.querySelectorAll('tr');
+            
+            let visibleCount = 0;
+            visibleRows.forEach(row => {
+                if (row.style.display !== 'none') {
+                    visibleCount++;
+                }
+            });
+            
+            countElement.textContent = `${visibleCount} client(s) affiché(s) sur ${totalRows.length} total`;
+            console.log(`Compteur mis à jour: ${visibleCount}/${totalRows.length} clients`);
+        }
+    }
+    
+    // Fonction pour afficher un message de filtre des clients
+    function showClientFilterMessage(visibleCount, searchTerm) {
+        // Supprimer l'ancien message s'il existe
+        hideClientFilterMessage();
+        
+        // Chercher le conteneur dans le main-content
+        const mainContent = document.getElementById('main-content');
+        const container = mainContent.querySelector('.container1');
+        const table = mainContent.querySelector('.table-container');
+        
+        if (!container || !table) {
+            console.log('Conteneur ou tableau non trouvé pour afficher le message des clients');
+            return;
+        }
+        
+        if (visibleCount === 0 && searchTerm !== '') {
+            const messageDiv = document.createElement('div');
+            messageDiv.id = 'clientFilterMessage';
+            messageDiv.className = 'alert alert-warning';
+            messageDiv.style.marginTop = '15px';
+            messageDiv.innerHTML = `<i class="fas fa-exclamation-triangle"></i> Aucun client trouvé pour "${searchTerm}".`;
+            
+            container.insertBefore(messageDiv, table);
+            console.log('Message d\'avertissement affiché: aucun client trouvé');
+        } else if (visibleCount > 0 && searchTerm !== '') {
+            const messageDiv = document.createElement('div');
+            messageDiv.id = 'clientFilterMessage';
+            messageDiv.className = 'alert alert-info';
+            messageDiv.style.marginTop = '15px';
+            messageDiv.innerHTML = `<i class="fas fa-info-circle"></i> ${visibleCount} client(s) trouvé(s) pour "${searchTerm}".`;
+            
+            container.insertBefore(messageDiv, table);
+            console.log(`Message d'information affiché: ${visibleCount} clients trouvés`);
+        }
+    }
+    
+    // Fonction pour masquer le message de filtre des clients
+    function hideClientFilterMessage() {
+        const messageDiv = document.getElementById('clientFilterMessage');
+        if (messageDiv) {
+            messageDiv.remove();
+        }
+    }
+    
+    // Fonction pour imprimer le tableau des clients
+    function printClientsTable() {
+        console.log('Fonction printClientsTable appelée');
+        
+        // Créer une version imprimable
+        const printWindow = window.open('', '_blank');
+        
+        // Chercher le tableau dans le main-content
+        const mainContent = document.getElementById('main-content');
+        const table = mainContent.querySelector('.client-table') || mainContent.querySelector('table');
+        
+        console.log('Tableau des clients trouvé:', table);
+        
+        if (!table) {
+            alert('Aucun tableau de clients à imprimer trouvé');
+            printWindow.close();
+            return;
+        }
+        
+        const tableClone = table.cloneNode(true);
+        
+        // Vérifier que le tableau a du contenu
+        const rows = tableClone.querySelectorAll('tbody tr');
+        console.log('Nombre de lignes trouvées:', rows.length);
+        
+        if (rows.length === 0) {
+            alert('Le tableau ne contient aucune donnée à imprimer');
+            printWindow.close();
+            return;
+        }
+
+        printWindow.document.write(`
+            <!DOCTYPE html>
+            <html>
+            <head>
+                <title>Liste des Clients</title>
+                <style>
+                    body { 
+                        font-family: Arial, sans-serif; 
+                        margin: 20px; 
+                        color: #333;
+                    }
+                    h1 { 
+                        text-align: center; 
+                        color: #1976d2; 
+                        margin-bottom: 30px;
+                    }
+                    table { 
+                        width: 100%; 
+                        border-collapse: collapse; 
+                        margin-top: 20px; 
+                        box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+                    }
+                    th, td { 
+                        border: 1px solid #ddd; 
+                        padding: 12px; 
+                        text-align: left; 
+                    }
+                    th { 
+                        background-color: #1976d2; 
+                        color: white; 
+                        font-weight: bold; 
+                        text-transform: uppercase;
+                        letter-spacing: 0.5px;
+                    }
+                    tr:nth-child(even) { 
+                        background-color: #f9f9f9; 
+                    }
+                    .print-info {
+                        text-align: center;
+                        margin-bottom: 20px;
+                        color: #666;
+                        font-size: 14px;
+                    }
+                    @media print {
+                        body { margin: 0; }
+                        .print-info { display: none; }
+                    }
+                </style>
+            </head>
+            <body>
+                <h1>Liste des Clients</h1>
+                <div class="print-info">
+                    Généré le ${new Date().toLocaleDateString('fr-FR')} à ${new Date().toLocaleTimeString('fr-FR')}
+                </div>
+                ${tableClone.outerHTML}
+            </body>
+            </html>
+        `);
+        
+        printWindow.document.close();
+        printWindow.focus();
+        printWindow.print();
+    }
+    
+    // Fonction pour exporter les clients en Excel
+    function exportClientsToExcel() {
+        console.log('Fonction exportClientsToExcel appelée');
+        
+        // Chercher le tableau dans le main-content
+        const mainContent = document.getElementById('main-content');
+        const table = mainContent.querySelector('.client-table') || mainContent.querySelector('table');
+        
+        if (!table) {
+            alert('Aucun tableau de clients trouvé pour l\'export');
+            return;
+        }
+        
+        // Récupérer les données du tableau
+        const rows = table.querySelectorAll('tbody tr');
+        const data = [];
+        
+        // En-têtes
+        data.push(['Nom', 'Téléphone']);
+        
+        // Données
+        rows.forEach(row => {
+            const cells = row.querySelectorAll('td');
+            if (cells.length >= 2) {
+                const name = cells[0].textContent.trim();
+                const phone = cells[1].textContent.trim();
+                data.push([name, phone]);
+            }
+        });
+        
+        if (data.length <= 1) {
+            alert('Aucune donnée à exporter');
+            return;
+        }
+        
+        // Créer le fichier Excel
+        const wb = XLSX.utils.book_new();
+        const ws = XLSX.utils.aoa_to_sheet(data);
+        
+        // Ajuster la largeur des colonnes
+        ws['!cols'] = [
+            { wch: 30 }, // Nom
+            { wch: 20 }  // Téléphone
+        ];
+        
+        XLSX.utils.book_append_sheet(wb, ws, 'Clients');
+        
+        // Télécharger le fichier
+        const fileName = 'clients_' + new Date().toISOString().split('T')[0] + '.xlsx';
+        XLSX.writeFile(wb, fileName);
+        
+        console.log('Export Excel des clients terminé');
+    }
+
+    // Fonction pour appliquer le filtre par date des bilans
+    function applyBilanDateFilter() {
+        const startDate = document.getElementById('bilanStartDate').value;
+        const endDate = document.getElementById('bilanEndDate').value;
+        
+        // Chercher le tableau dans le main-content (contenu chargé dynamiquement)
+        const mainContent = document.getElementById('main-content');
+        const table = mainContent.querySelector('.table tbody');
+        
+        if (!table) {
+            console.log('Tableau des bilans non trouvé');
+            return;
+        }
+        
+        const rows = table.querySelectorAll('tr');
+        let visibleCount = 0;
+        
+        console.log('Filtrage des bilans...');
+        console.log('Date de début:', startDate);
+        console.log('Date de fin:', endDate);
+        console.log('Nombre de lignes à traiter:', rows.length);
+        
+        rows.forEach((row, index) => {
+            const dateCell = row.querySelector('td:first-child'); // Première colonne (Date)
+            if (!dateCell) {
+                console.log('Pas de cellule de date trouvée pour la ligne', index);
+                return;
+            }
+            
+            const cellDate = dateCell.textContent.trim();
+            console.log('Date du bilan:', cellDate);
+            
+            const bilanDate = parseDate(cellDate);
+            console.log('Date parsée:', bilanDate);
+            
+            let showRow = true;
+            
+            if (startDate) {
+                const startDateObj = new Date(startDate);
+                if (bilanDate < startDateObj) {
+                    showRow = false;
+                    console.log('Bilan masqué: date antérieure à la date de début');
+                }
+            }
+            
+            if (endDate) {
+                const endDateObj = new Date(endDate);
+                if (bilanDate > endDateObj) {
+                    showRow = false;
+                    console.log('Bilan masqué: date postérieure à la date de fin');
+                }
+            }
+            
+            if (showRow) {
+                row.style.display = '';
+                visibleCount++;
+                console.log('Bilan visible:', cellDate);
+            } else {
+                row.style.display = 'none';
+            }
+        });
+        
+        console.log('Nombre de bilans visibles:', visibleCount);
+        
+        // Afficher un message si aucun résultat
+        showBilanFilterMessage(visibleCount);
+    }
+    
+    // Fonction pour effacer le filtre des bilans
+    function clearBilanDateFilter() {
+        document.getElementById('bilanStartDate').value = '';
+        document.getElementById('bilanEndDate').value = '';
+        
+        // Chercher le tableau dans le main-content (contenu chargé dynamiquement)
+        const mainContent = document.getElementById('main-content');
+        const table = mainContent.querySelector('.table tbody');
+        
+        if (table) {
+            const rows = table.querySelectorAll('tr');
+            rows.forEach(row => {
+                row.style.display = '';
+            });
+            console.log('Filtre des bilans effacé, tous les bilans sont visibles');
+        }
+        
+        // Masquer le message de filtre
+        hideBilanFilterMessage();
+    }
+    
+    // Fonction pour afficher un message de filtre des bilans
+    function showBilanFilterMessage(visibleCount) {
+        // Supprimer l'ancien message s'il existe
+        hideBilanFilterMessage();
+        
+        // Chercher le conteneur dans le main-content
+        const mainContent = document.getElementById('main-content');
+        const container = mainContent.querySelector('.container');
+        const table = mainContent.querySelector('.table-responsive');
+        
+        if (!container || !table) {
+            console.log('Conteneur ou tableau non trouvé pour afficher le message des bilans');
+            return;
+        }
+        
+        if (visibleCount === 0) {
+            const messageDiv = document.createElement('div');
+            messageDiv.id = 'bilanFilterMessage';
+            messageDiv.className = 'alert alert-warning';
+            messageDiv.style.marginTop = '15px';
+            messageDiv.innerHTML = '<i class="fas fa-exclamation-triangle"></i> Aucun bilan trouvé pour la période sélectionnée.';
+            
+            container.insertBefore(messageDiv, table);
+            console.log('Message d\'avertissement affiché: aucun bilan trouvé');
+        } else {
+            const messageDiv = document.createElement('div');
+            messageDiv.id = 'bilanFilterMessage';
+            messageDiv.className = 'alert alert-info';
+            messageDiv.style.marginTop = '15px';
+            messageDiv.innerHTML = `<i class="fas fa-info-circle"></i> ${visibleCount} bilan(s) trouvé(s) pour la période sélectionnée.`;
+            
+            container.insertBefore(messageDiv, table);
+            console.log(`Message d'information affiché: ${visibleCount} bilans trouvés`);
+        }
+    }
+    
+    // Fonction pour masquer le message de filtre des bilans
+    function hideBilanFilterMessage() {
+        const messageDiv = document.getElementById('bilanFilterMessage');
+        if (messageDiv) {
+            messageDiv.remove();
+        }
+    }
+    
+    // Fonction pour appliquer le filtre du journal
+    function applyJournalFilter() {
+        const type = document.getElementById('journalType').value.toLowerCase().trim();
+        const product = document.getElementById('journalProduct').value.toLowerCase().trim();
+        const startDate = document.getElementById('journalStartDate').value;
+        const endDate = document.getElementById('journalEndDate').value;
+        
+        // Chercher le tableau dans le main-content (contenu chargé dynamiquement)
+        const mainContent = document.getElementById('main-content');
+        const table = mainContent.querySelector('.custom-table tbody');
+        
+        if (!table) {
+            console.log('Tableau du journal non trouvé');
+            return;
+        }
+        
+        const rows = table.querySelectorAll('tr');
+        let visibleCount = 0;
+        
+        console.log('Filtrage du journal...');
+        console.log('Type:', type);
+        console.log('Produit:', product);
+        console.log('Date de début:', startDate);
+        console.log('Date de fin:', endDate);
+        console.log('Nombre de lignes à traiter:', rows.length);
+        
+        rows.forEach((row, index) => {
+            const cells = row.querySelectorAll('td');
+            if (cells.length < 3) {
+                console.log('Pas assez de cellules pour la ligne', index);
+                return;
+            }
+            
+            const productCell = cells[0]; // Première colonne (Produit)
+            const typeCell = cells[1]; // Deuxième colonne (Type)
+            const dateCell = cells[3]; // Quatrième colonne (Date)
+            
+            const productName = productCell.textContent.toLowerCase().trim();
+            const transactionType = typeCell.textContent.toLowerCase().trim();
+            const cellDate = dateCell.textContent.trim();
+            
+            console.log('Transaction:', productName, type, cellDate);
+            
+            let showRow = true;
+            
+            // Filtre par type
+            if (type && !transactionType.includes(type)) {
+                showRow = false;
+                console.log('Transaction masquée: type ne correspond pas');
+            }
+            
+            // Filtre par produit
+            if (product && !productName.includes(product)) {
+                showRow = false;
+                console.log('Transaction masquée: produit ne correspond pas');
+            }
+            
+            // Filtre par date
+            if (showRow && (startDate || endDate)) {
+                const transactionDate = parseDate(cellDate);
+                
+                if (startDate) {
+                    const startDateObj = new Date(startDate);
+                    if (transactionDate < startDateObj) {
+                        showRow = false;
+                        console.log('Transaction masquée: date antérieure à la date de début');
+                    }
+                }
+                
+                if (endDate) {
+                    const endDateObj = new Date(endDate);
+                    if (transactionDate > endDateObj) {
+                        showRow = false;
+                        console.log('Transaction masquée: date postérieure à la date de fin');
+                    }
+                }
+            }
+            
+            if (showRow) {
+                row.style.display = '';
+                visibleCount++;
+                console.log('Transaction visible:', productName, transactionType);
+            } else {
+                row.style.display = 'none';
+            }
+        });
+        
+        console.log('Nombre de transactions visibles:', visibleCount);
+        
+        // Afficher un message si aucun résultat
+        showJournalFilterMessage(visibleCount);
+    }
+    
+    // Fonction pour effacer le filtre du journal
+    function clearJournalFilter() {
+        document.getElementById('journalType').value = '';
+        document.getElementById('journalProduct').value = '';
+        document.getElementById('journalStartDate').value = '';
+        document.getElementById('journalEndDate').value = '';
+        
+        // Chercher le tableau dans le main-content (contenu chargé dynamiquement)
+        const mainContent = document.getElementById('main-content');
+        const table = mainContent.querySelector('.custom-table tbody');
+        
+        if (table) {
+            const rows = table.querySelectorAll('tr');
+            rows.forEach(row => {
+                row.style.display = '';
+            });
+            console.log('Filtre du journal effacé, toutes les transactions sont visibles');
+        }
+        
+        // Masquer le message de filtre
+        hideJournalFilterMessage();
+    }
+    
+    // Fonction pour afficher un message de filtre du journal
+    function showJournalFilterMessage(visibleCount) {
+        // Supprimer l'ancien message s'il existe
+        hideJournalFilterMessage();
+        
+        // Chercher le conteneur dans le main-content
+        const mainContent = document.getElementById('main-content');
+        const container = mainContent.querySelector('.container1');
+        const table = mainContent.querySelector('.custom-table');
+        
+        if (!container || !table) {
+            console.log('Conteneur ou tableau non trouvé pour afficher le message du journal');
+            return;
+        }
+        
+        if (visibleCount === 0) {
+            const messageDiv = document.createElement('div');
+            messageDiv.id = 'journalFilterMessage';
+            messageDiv.className = 'alert alert-warning';
+            messageDiv.style.marginTop = '15px';
+            messageDiv.innerHTML = '<i class="fas fa-exclamation-triangle"></i> Aucune transaction trouvée pour les critères sélectionnés.';
+            
+            container.insertBefore(messageDiv, table);
+            console.log('Message d\'avertissement affiché: aucune transaction trouvée');
+        } else {
+            const messageDiv = document.createElement('div');
+            messageDiv.id = 'journalFilterMessage';
+            messageDiv.className = 'alert alert-info';
+            messageDiv.style.marginTop = '15px';
+            messageDiv.innerHTML = `<i class="fas fa-info-circle"></i> ${visibleCount} transaction(s) trouvée(s) pour les critères sélectionnés.`;
+            
+            container.insertBefore(messageDiv, table);
+            console.log(`Message d'information affiché: ${visibleCount} transactions trouvées`);
+        }
+    }
+    
+    // Fonction pour masquer le message de filtre du journal
+    function hideJournalFilterMessage() {
+        const messageDiv = document.getElementById('journalFilterMessage');
+        if (messageDiv) {
+            messageDiv.remove();
+        }
+    }
+
+    // Fonction pour imprimer le tableau des bilans
+    function printBilansTable() {
+        console.log('Fonction printBilansTable appelée');
+        
+        // Créer une version imprimable
+        const printWindow = window.open('', '_blank');
+        
+        // Chercher le tableau dans le main-content
+        const mainContent = document.getElementById('main-content');
+        const table = mainContent.querySelector('.table') || mainContent.querySelector('table');
+        
+        console.log('Tableau des bilans trouvé:', table);
+        
+        if (!table) {
+            alert('Aucun tableau de bilans à imprimer trouvé');
+            printWindow.close();
+            return;
+        }
+        
+        const tableClone = table.cloneNode(true);
+        
+        // Vérifier que le tableau a du contenu
+        const rows = tableClone.querySelectorAll('tbody tr');
+        console.log('Nombre de lignes trouvées:', rows.length);
+        
+        if (rows.length === 0) {
+            alert('Le tableau ne contient aucune donnée à imprimer');
+            printWindow.close();
+            return;
+        }
+
+        printWindow.document.write(`
+            <!DOCTYPE html>
+            <html>
+            <head>
+                <title>Bilan des Encaissements</title>
+                <style>
+                    body { 
+                        font-family: Arial, sans-serif; 
+                        margin: 20px; 
+                        color: #333;
+                    }
+                    h1 { 
+                        text-align: center; 
+                        color: #1976d2; 
+                        margin-bottom: 30px;
+                    }
+                    table { 
+                        width: 100%; 
+                        border-collapse: collapse; 
+                        margin-top: 20px; 
+                        box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+                    }
+                    th, td { 
+                        border: 1px solid #ddd; 
+                        padding: 12px; 
+                        text-align: left; 
+                    }
+                    th { 
+                        background-color: #1976d2; 
+                        color: white; 
+                        font-weight: bold; 
+                        text-transform: uppercase;
+                        letter-spacing: 0.5px;
+                    }
+                    tr:nth-child(even) { 
+                        background-color: #f9f9f9; 
+                    }
+                    .print-info {
+                        text-align: center;
+                        margin-bottom: 20px;
+                        color: #666;
+                        font-size: 14px;
+                    }
+                    @media print {
+                        body { margin: 0; }
+                        .print-info { display: none; }
+                    }
+                </style>
+            </head>
+            <body>
+                <h1>Bilan des Encaissements</h1>
+                <div class="print-info">
+                    Généré le ${new Date().toLocaleDateString('fr-FR')} à ${new Date().toLocaleTimeString('fr-FR')}
+                </div>
+                ${tableClone.outerHTML}
+            </body>
+            </html>
+        `);
+        
+        printWindow.document.close();
+        printWindow.focus();
+        printWindow.print();
+    }
+    
+    // Fonction pour exporter les bilans en PDF
+    function exportBilansToPDF() {
+        console.log('Fonction exportBilansToPDF appelée');
+        
+        // Initialiser jsPDF
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF();
+        
+        // En-tête du document
+        doc.setFontSize(20);
+        doc.setFont(undefined, 'bold');
+        doc.text('Bilan des Encaissements', 14, 22);
+        
+        doc.setFontSize(10);
+        doc.setFont(undefined, 'normal');
+        doc.text('Généré le ' + new Date().toLocaleDateString('fr-FR'), 14, 30);
+        
+        // Préparer les données du tableau
+        const tableData = [];
+        const tableColumns = ['Date', 'Montant', 'Utilisateur'];
+        
+        // Chercher le tableau dans le main-content
+        const mainContent = document.getElementById('main-content');
+        const table = mainContent.querySelector('.table') || mainContent.querySelector('table');
+        
+        if (!table) {
+            alert('Aucun tableau de bilans trouvé pour l\'export PDF');
+            return;
+        }
+        
+        // Récupérer les données du tableau
+        const rows = table.querySelectorAll('tbody tr');
+        console.log('Nombre de lignes pour PDF:', rows.length);
+        
+        rows.forEach(row => {
+            const cells = row.querySelectorAll('td');
+            if (cells.length >= 3) {
+                const date = cells[0].textContent.trim();
+                const montant = cells[1].textContent.trim();
+                const utilisateur = cells[2].textContent.trim();
+                
+                tableData.push([date, montant, utilisateur]);
+            }
+        });
+        
+        if (tableData.length === 0) {
+            alert('Aucune donnée trouvée pour l\'export PDF');
+            return;
+        }
+        
+        // Générer le tableau PDF
+        doc.autoTable({
+            head: [tableColumns],
+            body: tableData,
+            startY: 40,
+            styles: {
+                fontSize: 9,
+                cellPadding: 3
+            },
+            headStyles: {
+                fillColor: [25, 118, 210],
+                textColor: 255,
+                fontStyle: 'bold'
+            },
+            alternateRowStyles: {
+                fillColor: [245, 245, 245]
+            },
+            columnStyles: {
+                0: { cellWidth: 50 }, // Date
+                1: { cellWidth: 60 }, // Montant
+                2: { cellWidth: 50 }  // Utilisateur
+            }
+        });
+        
+        // Pied de page
+        const pageCount = doc.internal.getNumberOfPages();
+        for (let i = 1; i <= pageCount; i++) {
+            doc.setPage(i);
+            doc.setFontSize(8);
+            doc.text('Page ' + i + ' sur ' + pageCount, 
+                doc.internal.pageSize.width - 40, 
+                doc.internal.pageSize.height - 10);
+        }
+        
+        // Télécharger le PDF
+        doc.save('bilan_encaissements_' + new Date().toLocaleDateString('fr-FR') + '.pdf');
+    }
+    
+    // Fonction pour exporter les bilans en Excel
+    function exportBilansToExcel() {
+        console.log('Fonction exportBilansToExcel appelée');
+        
+        // Chercher le tableau dans le main-content
+        const mainContent = document.getElementById('main-content');
+        const table = mainContent.querySelector('.table') || mainContent.querySelector('table');
+        
+        if (!table) {
+            alert('Aucun tableau de bilans trouvé pour l\'export');
+            return;
+        }
+        
+        // Récupérer les données du tableau
+        const rows = table.querySelectorAll('tbody tr');
+        const data = [];
+        
+        // En-têtes
+        data.push(['Date', 'Montant', 'Utilisateur']);
+        
+        // Données
+        rows.forEach(row => {
+            const cells = row.querySelectorAll('td');
+            if (cells.length >= 3) {
+                const date = cells[0].textContent.trim();
+                const montant = cells[1].textContent.trim();
+                const utilisateur = cells[2].textContent.trim();
+                data.push([date, montant, utilisateur]);
+            }
+        });
+        
+        if (data.length <= 1) {
+            alert('Aucune donnée à exporter');
+            return;
+        }
+        
+        // Créer le fichier Excel
+        const wb = XLSX.utils.book_new();
+        const ws = XLSX.utils.aoa_to_sheet(data);
+        
+        // Ajuster la largeur des colonnes
+        ws['!cols'] = [
+            { wch: 15 }, // Date
+            { wch: 20 }, // Montant
+            { wch: 25 }  // Utilisateur
+        ];
+        
+        XLSX.utils.book_append_sheet(wb, ws, 'Bilans');
+        
+        // Télécharger le fichier
+        const fileName = 'bilan_encaissements_' + new Date().toISOString().split('T')[0] + '.xlsx';
+        XLSX.writeFile(wb, fileName);
+        
+        console.log('Export Excel des bilans terminé');
+    }
+    
+    // Fonction pour imprimer le tableau du journal
+    function printJournalTable() {
+        console.log('Fonction printJournalTable appelée');
+        
+        // Créer une version imprimable
+        const printWindow = window.open('', '_blank');
+        
+        // Chercher le tableau dans le main-content
+        const mainContent = document.getElementById('main-content');
+        const table = mainContent.querySelector('.custom-table') || mainContent.querySelector('table');
+        
+        console.log('Tableau du journal trouvé:', table);
+        
+        if (!table) {
+            alert('Aucun tableau du journal à imprimer trouvé');
+            printWindow.close();
+            return;
+        }
+        
+        const tableClone = table.cloneNode(true);
+        
+        // Vérifier que le tableau a du contenu
+        const rows = tableClone.querySelectorAll('tbody tr');
+        console.log('Nombre de lignes trouvées:', rows.length);
+        
+        if (rows.length === 0) {
+            alert('Le tableau ne contient aucune donnée à imprimer');
+            printWindow.close();
+            return;
+        }
+
+        printWindow.document.write(`
+            <!DOCTYPE html>
+            <html>
+            <head>
+                <title>Journal des Transactions</title>
+                <style>
+                    body { 
+                        font-family: Arial, sans-serif; 
+                        margin: 20px; 
+                        color: #333;
+                    }
+                    h1 { 
+                        text-align: center; 
+                        color: #1976d2; 
+                        margin-bottom: 30px;
+                    }
+                    table { 
+                        width: 100%; 
+                        border-collapse: collapse; 
+                        margin-top: 20px; 
+                        box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+                    }
+                    th, td { 
+                        border: 1px solid #ddd; 
+                        padding: 12px; 
+                        text-align: left; 
+                    }
+                    th { 
+                        background-color: #1976d2; 
+                        color: white; 
+                        font-weight: bold; 
+                        text-transform: uppercase;
+                        letter-spacing: 0.5px;
+                    }
+                    tr:nth-child(even) { 
+                        background-color: #f9f9f9; 
+                    }
+                    .print-info {
+                        text-align: center;
+                        margin-bottom: 20px;
+                        color: #666;
+                        font-size: 14px;
+                    }
+                    @media print {
+                        body { margin: 0; }
+                        .print-info { display: none; }
+                    }
+                </style>
+            </head>
+            <body>
+                <h1>Journal des Transactions</h1>
+                <div class="print-info">
+                    Généré le ${new Date().toLocaleDateString('fr-FR')} à ${new Date().toLocaleTimeString('fr-FR')}
+                </div>
+                ${tableClone.outerHTML}
+            </body>
+            </html>
+        `);
+        
+        printWindow.document.close();
+        printWindow.focus();
+        printWindow.print();
+    }
+    
+    // Fonction pour exporter le journal en PDF
+    function exportJournalToPDF() {
+        console.log('Fonction exportJournalToPDF appelée');
+        
+        // Initialiser jsPDF
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF();
+        
+        // En-tête du document
+        doc.setFontSize(20);
+        doc.setFont(undefined, 'bold');
+        doc.text('Journal des Transactions', 14, 22);
+        
+        doc.setFontSize(10);
+        doc.setFont(undefined, 'normal');
+        doc.text('Généré le ' + new Date().toLocaleDateString('fr-FR'), 14, 30);
+        
+        // Préparer les données du tableau
+        const tableData = [];
+        const tableColumns = ['Produit', 'Type', 'Quantité', 'Date', 'Utilisateur'];
+        
+        // Chercher le tableau dans le main-content
+        const mainContent = document.getElementById('main-content');
+        const table = mainContent.querySelector('.custom-table') || mainContent.querySelector('table');
+        
+        if (!table) {
+            alert('Aucun tableau du journal trouvé pour l\'export PDF');
+            return;
+        }
+        
+        // Récupérer les données du tableau
+        const rows = table.querySelectorAll('tbody tr');
+        console.log('Nombre de lignes pour PDF:', rows.length);
+        
+        rows.forEach(row => {
+            const cells = row.querySelectorAll('td');
+            if (cells.length >= 4) {
+                const produit = cells[0].textContent.trim();
+                const type = cells[1].textContent.trim();
+                const quantite = cells[2].textContent.trim();
+                const date = cells[3].textContent.trim();
+                const utilisateur = cells.length > 4 ? cells[4].textContent.trim() : '';
+                
+                tableData.push([produit, type, quantite, date, utilisateur]);
+            }
+        });
+        
+        if (tableData.length === 0) {
+            alert('Aucune donnée trouvée pour l\'export PDF');
+            return;
+        }
+        
+        // Générer le tableau PDF
+        doc.autoTable({
+            head: [tableColumns],
+            body: tableData,
+            startY: 40,
+            styles: {
+                fontSize: 8,
+                cellPadding: 2
+            },
+            headStyles: {
+                fillColor: [25, 118, 210],
+                textColor: 255,
+                fontStyle: 'bold'
+            },
+            alternateRowStyles: {
+                fillColor: [245, 245, 245]
+            },
+            columnStyles: {
+                0: { cellWidth: 40 }, // Produit
+                1: { cellWidth: 20 }, // Type
+                2: { cellWidth: 20 }, // Quantité
+                3: { cellWidth: 30 }, // Date
+                4: { cellWidth: 30 }  // Utilisateur
+            }
+        });
+        
+        // Pied de page
+        const pageCount = doc.internal.getNumberOfPages();
+        for (let i = 1; i <= pageCount; i++) {
+            doc.setPage(i);
+            doc.setFontSize(8);
+            doc.text('Page ' + i + ' sur ' + pageCount, 
+                doc.internal.pageSize.width - 40, 
+                doc.internal.pageSize.height - 10);
+        }
+        
+        // Télécharger le PDF
+        doc.save('journal_transactions_' + new Date().toLocaleDateString('fr-FR') + '.pdf');
+    }
+    
+    // Fonction pour exporter le journal en Excel
+    function exportJournalToExcel() {
+        console.log('Fonction exportJournalToExcel appelée');
+        
+        // Chercher le tableau dans le main-content
+        const mainContent = document.getElementById('main-content');
+        const table = mainContent.querySelector('.custom-table') || mainContent.querySelector('table');
+        
+        if (!table) {
+            alert('Aucun tableau du journal trouvé pour l\'export');
+            return;
+        }
+        
+        // Récupérer les données du tableau
+        const rows = table.querySelectorAll('tbody tr');
+        const data = [];
+        
+        // En-têtes
+        data.push(['Produit', 'Type', 'Quantité', 'Date', 'Utilisateur']);
+        
+        // Données
+        rows.forEach(row => {
+            const cells = row.querySelectorAll('td');
+            if (cells.length >= 4) {
+                const produit = cells[0].textContent.trim();
+                const type = cells[1].textContent.trim();
+                const quantite = cells[2].textContent.trim();
+                const date = cells[3].textContent.trim();
+                const utilisateur = cells.length > 4 ? cells[4].textContent.trim() : '';
+                data.push([produit, type, quantite, date, utilisateur]);
+            }
+        });
+        
+        if (data.length <= 1) {
+            alert('Aucune donnée à exporter');
+            return;
+        }
+        
+        // Créer le fichier Excel
+        const wb = XLSX.utils.book_new();
+        const ws = XLSX.utils.aoa_to_sheet(data);
+        
+        // Ajuster la largeur des colonnes
+        ws['!cols'] = [
+            { wch: 30 }, // Produit
+            { wch: 15 }, // Type
+            { wch: 15 }, // Quantité
+            { wch: 20 }, // Date
+            { wch: 25 }  // Utilisateur
+        ];
+        
+        XLSX.utils.book_append_sheet(wb, ws, 'Journal');
+        
+        // Télécharger le fichier
+        const fileName = 'journal_transactions_' + new Date().toISOString().split('T')[0] + '.xlsx';
+        XLSX.writeFile(wb, fileName);
+        
+        console.log('Export Excel du journal terminé');
+    }
+
+    // Rendre les fonctions accessibles globalement
+    window.printTable = printTable;
+    window.printInvoicesTable = printInvoicesTable;
+    window.exportToPDF = exportToPDF;
+    window.applyDateFilter = applyDateFilter;
+    window.clearDateFilter = clearDateFilter;
+    window.initializeDateFilter = initializeDateFilter;
+    window.searchClients = searchClients;
+    window.clearClientFilter = clearClientFilter;
+    window.updateClientCount = updateClientCount;
+    window.printClientsTable = printClientsTable;
+    window.exportClientsToExcel = exportClientsToExcel;
+    window.applyBilanDateFilter = applyBilanDateFilter;
+    window.clearBilanDateFilter = clearBilanDateFilter;
+    window.applyJournalFilter = applyJournalFilter;
+    window.clearJournalFilter = clearJournalFilter;
+    window.printBilansTable = printBilansTable;
+    window.exportBilansToPDF = exportBilansToPDF;
+    window.exportBilansToExcel = exportBilansToExcel;
+    window.printJournalTable = printJournalTable;
+    window.exportJournalToPDF = exportJournalToPDF;
+    window.exportJournalToExcel = exportJournalToExcel;
+
+    // Fonction pour attacher les événements des boutons d'export
+    function attachExportButtons() {
+        // Attacher les événements aux boutons d'impression
+        const printButtons = document.querySelectorAll('.btn-export.print');
+        printButtons.forEach(button => {
+            button.onclick = function() {
+                printTable();
+            };
+        });
+
+        // Attacher les événements aux boutons d'export PDF
+        const pdfButtons = document.querySelectorAll('.btn-export.pdf');
+        pdfButtons.forEach(button => {
+            button.onclick = function() {
+                exportToPDF();
+            };
+        });
+    }
+
+    // S'assurer que les fonctions sont disponibles immédiatement
+    if (typeof window.printTable === 'undefined') {
+        window.printTable = function() {
+            console.log('Fonction printTable non disponible');
+        };
+    }
+    
+    if (typeof window.exportToPDF === 'undefined') {
+        window.exportToPDF = function() {
+            console.log('Fonction exportToPDF non disponible');
+        };
     }
     </script>
 

@@ -142,15 +142,54 @@
 <body>
     <div class="container1">
         <h1>Historique des transactions</h1>
+        
+        <!-- Filtres avancés -->
+        <div style="background-color: #f8f9fa; padding: 20px; border-radius: 8px; border: 1px solid #dee2e6; margin-bottom: 20px;">
+            <h5 style="margin-bottom: 15px; color: #495057;">Filtrer les transactions</h5>
+            <div style="display: flex; gap: 15px; align-items: end; flex-wrap: wrap;">
+                <div style="display: flex; flex-direction: column; min-width: 150px;">
+                    <label for="journalType" style="font-weight: 500; margin-bottom: 5px; color: #495057;">Type</label>
+                    <select id="journalType" class="form-control" style="padding: 8px; border: 1px solid #ced4da; border-radius: 4px;">
+                        <option value="">Tous les types</option>
+                        <option value="entré">Entré</option>
+                        <option value="sortie">Sortie</option>
+                    </select>
+                </div>
+                <div style="display: flex; flex-direction: column; min-width: 200px;">
+                    <label for="journalProduct" style="font-weight: 500; margin-bottom: 5px; color: #495057;">Produit</label>
+                    <input type="text" id="journalProduct" class="form-control" placeholder="Nom du produit..." style="padding: 8px; border: 1px solid #ced4da; border-radius: 4px;">
+                </div>
+                <div style="display: flex; flex-direction: column; min-width: 150px;">
+                    <label for="journalStartDate" style="font-weight: 500; margin-bottom: 5px; color: #495057;">Date de début</label>
+                    <input type="date" id="journalStartDate" class="form-control" style="padding: 8px; border: 1px solid #ced4da; border-radius: 4px;">
+                </div>
+                <div style="display: flex; flex-direction: column; min-width: 150px;">
+                    <label for="journalEndDate" style="font-weight: 500; margin-bottom: 5px; color: #495057;">Date de fin</label>
+                    <input type="date" id="journalEndDate" class="form-control" style="padding: 8px; border: 1px solid #ced4da; border-radius: 4px;">
+                </div>
+                <div style="display: flex; gap: 10px;">
+                    <button type="button" onclick="window.applyJournalFilter()" class="btn btn-info" style="padding: 8px 16px; font-size: 14px; border-radius: 4px;">
+                        <i class="fas fa-filter"></i> Filtrer
+                    </button>
+                    <button type="button" onclick="window.clearJournalFilter()" class="btn btn-secondary" style="padding: 8px 16px; font-size: 14px; border-radius: 4px;">
+                        <i class="fas fa-times"></i> Effacer
+                    </button>
+                </div>
+            </div>
+        </div>
 
-        <form action="{{ route('transactions.index') }}" method="GET">
-            <select name="type">
-                <option value="">Tous les types</option>
-                <option value="entré" {{ request('type') == 'entré' ? 'selected' : '' }}>Entré</option>
-                <option value="sortie" {{ request('type') == 'sortie' ? 'selected' : '' }}>Sortie</option>
-            </select>
-            <button type="submit">Filtrer</button>
-        </form>
+        <!-- Boutons d'export -->
+        <div class="mb-4" style="display: flex; gap: 15px; justify-content: center; align-items: center; flex-wrap: wrap;">
+            <button onclick="window.printJournalTable()" class="btn btn-info" style="padding: 10px 20px; font-size: 14px; border-radius: 6px; min-width: 120px;">
+                <i class="fas fa-print"></i> Imprimer
+            </button>
+            <button onclick="window.exportJournalToPDF()" class="btn btn-danger" style="padding: 10px 20px; font-size: 14px; border-radius: 6px; min-width: 120px;">
+                <i class="fas fa-file-pdf"></i> Exporter PDF
+            </button>
+            <button onclick="window.exportJournalToExcel()" class="btn btn-success" style="padding: 10px 20px; font-size: 14px; border-radius: 6px; min-width: 120px;">
+                <i class="fas fa-file-excel"></i> Exporter Excel
+            </button>
+        </div>
 
         @if($histories->isEmpty())
             <p>Aucune donnée disponible.</p>

@@ -66,12 +66,48 @@
 
 <div class="container">
     <h1 class="mb-4 text-center">Bilan des Encaissements</h1>
+    
+    <!-- Filtre par date -->
+    <div style="background-color: #f8f9fa; padding: 20px; border-radius: 8px; border: 1px solid #dee2e6; margin-bottom: 20px;">
+        <h5 style="margin-bottom: 15px; color: #495057;">Filtrer par date</h5>
+        <div style="display: flex; gap: 15px; align-items: end; flex-wrap: wrap;">
+            <div style="display: flex; flex-direction: column; min-width: 150px;">
+                <label for="bilanStartDate" style="font-weight: 500; margin-bottom: 5px; color: #495057;">Date de début</label>
+                <input type="date" id="bilanStartDate" class="form-control" style="padding: 8px; border: 1px solid #ced4da; border-radius: 4px;">
+            </div>
+            <div style="display: flex; flex-direction: column; min-width: 150px;">
+                <label for="bilanEndDate" style="font-weight: 500; margin-bottom: 5px; color: #495057;">Date de fin</label>
+                <input type="date" id="bilanEndDate" class="form-control" style="padding: 8px; border: 1px solid #ced4da; border-radius: 4px;">
+            </div>
+            <div style="display: flex; gap: 10px;">
+                <button type="button" onclick="window.applyBilanDateFilter()" class="btn btn-info" style="padding: 8px 16px; font-size: 14px; border-radius: 4px;">
+                    <i class="fas fa-filter"></i> Filtrer
+                </button>
+                <button type="button" onclick="window.clearBilanDateFilter()" class="btn btn-secondary" style="padding: 8px 16px; font-size: 14px; border-radius: 4px;">
+                    <i class="fas fa-times"></i> Effacer
+                </button>
+            </div>
+        </div>
+    </div>
 
     @if($bilans->isEmpty())
         <div class="alert alert-info" role="alert">
             Aucun encaissement disponible.
         </div>
     @else
+        <!-- Boutons d'export -->
+        <div class="mb-4" style="display: flex; gap: 15px; justify-content: center; align-items: center; flex-wrap: wrap;">
+            <button onclick="window.printBilansTable()" class="btn btn-info" style="padding: 10px 20px; font-size: 14px; border-radius: 6px; min-width: 120px;">
+                <i class="fas fa-print"></i> Imprimer
+            </button>
+            <button onclick="window.exportBilansToPDF()" class="btn btn-danger" style="padding: 10px 20px; font-size: 14px; border-radius: 6px; min-width: 120px;">
+                <i class="fas fa-file-pdf"></i> Exporter PDF
+            </button>
+            <button onclick="window.exportBilansToExcel()" class="btn btn-success" style="padding: 10px 20px; font-size: 14px; border-radius: 6px; min-width: 120px;">
+                <i class="fas fa-file-excel"></i> Exporter Excel
+            </button>
+        </div>
+
         <div class="table-responsive">
             <table class="table table-striped table-bordered table-hover" id="table">
                 <thead class="thead-dark">

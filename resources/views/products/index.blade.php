@@ -341,10 +341,10 @@
        @if(Auth::user()->role === 'Admin')
                     <button onclick="window.location.href='{{ route('invoices.index') }}'" class="btn btn-success" id="fact">Voir les Factures</button>
        @endif
-                <button onclick="printTable()" class="btn-export print">
+                <button class="btn-export print" onclick="window.printTable()">
                     <i class="fas fa-print"></i> Imprimer
                 </button>
-                <button onclick="exportToPDF()" class="btn-export pdf">
+                <button class="btn-export pdf" onclick="window.exportToPDF()">
                     <i class="fas fa-file-pdf"></i> Exporter PDF
                 </button>
             </div>
@@ -574,6 +574,9 @@
             printWindow.print();
         }
 
+        // Rendre la fonction accessible globalement
+        window.printTable = printTable;
+
         // Fonction d'export PDF
         function exportToPDF() {
             // Initialiser jsPDF
@@ -648,18 +651,23 @@
             doc.save('liste_produits_' + new Date().toLocaleDateString('fr-FR') + '.pdf');
         }
 
+        // Rendre la fonction accessible globalement
+        window.exportToPDF = exportToPDF;
+
         // Initialisation
         $(document).ready(function() {
             // Recherche en temps réel
             $('#searchInput').on('keyup', searchProducts);
             
-                        // Animation pour les boutons
-                        $('.btn-warning, .btn-danger').on('mouseenter', function() {
-                            $(this).css('transform', 'translateY(-2px)');
-                        }).on('mouseleave', function() {
-                            $(this).css('transform', 'translateY(0)');
-                        });
-                });
+            // Animation pour les boutons
+            $('.btn-warning, .btn-danger').on('mouseenter', function() {
+                $(this).css('transform', 'translateY(-2px)');
+            }).on('mouseleave', function() {
+                $(this).css('transform', 'translateY(0)');
+            });
+
+            // Les boutons utilisent maintenant onclick directement
+        });
     </script>
 </body>
 </html>

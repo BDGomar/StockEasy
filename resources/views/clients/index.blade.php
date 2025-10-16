@@ -189,16 +189,35 @@
             <h1 style="margin: 0;">Gestion des Clients</h1>
         </div>
 
+        <!-- Filtre de recherche -->
+        <div style="background-color: #f8f9fa; padding: 20px; border-radius: 8px; border: 1px solid #dee2e6; margin-bottom: 20px;">
+            <h5 style="margin-bottom: 15px; color: #495057;">Filtrer les clients</h5>
+            <div style="display: flex; gap: 15px; align-items: end; flex-wrap: wrap;">
+                <div style="display: flex; flex-direction: column; min-width: 200px;">
+                    <label for="clientSearchInput" style="font-weight: 500; margin-bottom: 5px; color: #495057;">Rechercher par nom ou téléphone</label>
+                    <input type="text" id="clientSearchInput" class="form-control" placeholder="Nom ou numéro de téléphone..." style="padding: 8px; border: 1px solid #ced4da; border-radius: 4px;">
+                </div>
+                <div style="display: flex; gap: 10px;">
+                    <button type="button" onclick="window.searchClients()" class="btn btn-info" style="padding: 8px 16px; font-size: 14px; border-radius: 4px;">
+                        <i class="fas fa-search"></i> Rechercher
+                    </button>
+                    <button type="button" onclick="window.clearClientFilter()" class="btn btn-secondary" style="padding: 8px 16px; font-size: 14px; border-radius: 4px;">
+                        <i class="fas fa-times"></i> Effacer
+                    </button>
+                </div>
+            </div>
+        </div>
+
         <!-- Contrôles du tableau -->
         <div class="table-controls">
             <div>
-                <input type="text" id="searchInput" class="search-box" placeholder="Rechercher un client...">
+                <span id="clientCount" style="color: #495057; font-weight: 500;"></span>
             </div>
             <div class="export-buttons">
-                <button onclick="printClientsTable()" class="btn-export print">
+                <button onclick="window.printClientsTable()" class="btn-export print">
                     <i class="fas fa-print"></i> Imprimer
                 </button>
-                <button onclick="exportClientsToExcel()" class="btn-export excel">
+                <button onclick="window.exportClientsToExcel()" class="btn-export excel">
                     <i class="fas fa-file-excel"></i> Exporter Excel
                 </button>
             </div>
@@ -241,8 +260,8 @@
 
         // Initialisation
         $(document).ready(function() {
-            // Recherche en temps réel
-            $('#searchInput').on('keyup', searchClients);
+            // Mettre à jour le compteur de clients
+            updateClientCount();
         });
     </script>
 </body>

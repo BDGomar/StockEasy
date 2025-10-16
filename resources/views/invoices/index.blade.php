@@ -1,18 +1,7 @@
-@extends('layouts.app')
 <style>
     #table{
         text-align: center;
     }
-    #buton {
-            margin-top: 50px;
-            height: 50px;
-            width: 100px;
-            border-radius: 10px;
-            background-color: rgb(13, 100, 231);
-            font-weight: bold;
-            font-size: 20px;
-            color: #ffff;
-        }
         .container {
             width: 90%;
             max-width: 1200px;
@@ -60,9 +49,37 @@
 }
 
 </style>
-@section('content')
 <div class="container">
     <h1 class="mb-4">Liste des Factures</h1>
+    
+    <!-- Boutons en haut -->
+    <div class="mb-4" style="display: flex; gap: 15px; justify-content: center; align-items: center; flex-wrap: wrap;">
+        <button class="btn btn-primary no-print" onclick="goBack()" style="padding: 10px 20px; font-size: 14px; border-radius: 6px; min-width: 120px;">Retour</button>
+        <button onclick="window.printInvoicesTable()" class="btn btn-success no-print" style="padding: 10px 20px; font-size: 14px; border-radius: 6px; min-width: 120px;">Imprimer le tableau</button>
+    </div>
+
+    <!-- Filtre par date -->
+    <div class="mb-4" style="background-color: #f8f9fa; padding: 20px; border-radius: 8px; border: 1px solid #dee2e6;">
+        <h5 style="margin-bottom: 15px; color: #495057;">Filtrer par date</h5>
+        <form id="dateFilterForm" style="display: flex; gap: 15px; align-items: end; flex-wrap: wrap;">
+            <div style="display: flex; flex-direction: column; min-width: 150px;">
+                <label for="startDate" style="font-weight: 500; margin-bottom: 5px; color: #495057;">Date de début</label>
+                <input type="date" id="startDate" class="form-control" style="padding: 8px; border: 1px solid #ced4da; border-radius: 4px;">
+            </div>
+            <div style="display: flex; flex-direction: column; min-width: 150px;">
+                <label for="endDate" style="font-weight: 500; margin-bottom: 5px; color: #495057;">Date de fin</label>
+                <input type="date" id="endDate" class="form-control" style="padding: 8px; border: 1px solid #ced4da; border-radius: 4px;">
+            </div>
+            <div style="display: flex; gap: 10px;">
+                <button type="button" onclick="window.applyDateFilter()" class="btn btn-info" style="padding: 8px 16px; font-size: 14px; border-radius: 4px;">
+                    <i class="fas fa-filter"></i> Filtrer
+                </button>
+                <button type="button" onclick="window.clearDateFilter()" class="btn btn-secondary" style="padding: 8px 16px; font-size: 14px; border-radius: 4px;">
+                    <i class="fas fa-times"></i> Effacer
+                </button>
+            </div>
+        </form>
+    </div>
 
     @if($invoices->isEmpty())
         <div class="alert alert-info" role="alert">
@@ -94,13 +111,9 @@
                     @endforeach
                 </tbody>
             </table>
-            <button class="btn-primary no-print" onclick="goBack()" id="buton">Retour</button>
-            <button onclick="window.print()" class="btn btn-success no-print">Imprimer le tablesau de factures</button>
-
         </div>
     @endif
 </div>
-@endsection
 <script>
     function goBack() {
         window.history.back();
