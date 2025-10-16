@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <title>Historique des transactions</title>
     <style>
+        /* Ajoutez ici le CSS précédent */
         body {
             font-family: Arial, sans-serif;
             background-color: #f4f4f4;
@@ -24,7 +25,17 @@
             width: 90%;
             max-width: 1200px;
             margin: 20px auto;
-            padding: 20px;
+            padding: 30px;
+            background-color: #f5f5f5;
+            border-radius: 8px;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+        }
+        .container1 {
+            width: 90%;
+            max-width: 1200px;
+            margin: 20px auto;
+            padding: 30px;
+            margin-top: 60px;
             background-color: #f5f5f5;
             border-radius: 8px;
             box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
@@ -75,6 +86,26 @@
         .btn-primary:hover {
             background-color: #0056b3;
         }
+        .btn-danger {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 5px;
+            color: white;
+            background-color: #dc3545; /* Couleur rouge pour la suppression */
+            font-size: 16px;
+            cursor: pointer;
+            transition: background-color 0.3s, transform 0.2s; /* Ajout de transitions */
+            display: inline-block;
+            margin: 10px;
+        }
+        .btn-danger:hover {
+            background-color: #c82333; /* Couleur rouge foncé au survol */
+            transform: scale(1.05); /* Légère augmentation de la taille au survol */
+        }
+        .btn-danger:active {
+            background-color: #bd2130; /* Couleur rouge encore plus foncée lorsque le bouton est enfoncé */
+            transform: scale(0.98); /* Réduction de la taille lorsque le bouton est cliqué */
+        }
         .alert-success {
             color: #155724;
             background-color: #d4edda;
@@ -109,7 +140,7 @@
     </style>
 </head>
 <body>
-    <div class="container">
+    <div class="container1">
         <h1>Historique des transactions</h1>
 
         <form action="{{ route('transactions.index') }}" method="GET">
@@ -131,6 +162,9 @@
                         <th>Type</th>
                         <th>Quantité</th>
                         <th>Date</th>
+                        @if(Auth::user()->role === 'Admin')
+                            <th>Utilisateur</th> <!-- Colonne pour le nom de l'utilisateur -->
+                        @endif
                     </tr>
                 </thead>
                 <tbody>
@@ -140,6 +174,9 @@
                             <td>{{ $history->type }}</td>
                             <td>{{ $history->quantity }}</td>
                             <td>{{ $history->created_at->format('d/m/Y H:i:s') }}</td>
+                            @if(Auth::user()->role === 'Admin')
+                                <td>{{ $history->user ? $history->user->name : 'N/A' }}</td> <!-- Nom de l'utilisateur -->
+                            @endif
                         </tr>
                     @endforeach
                 </tbody>
@@ -147,11 +184,32 @@
         @endif
 
         <button class="btn-primary" onclick="goBack()" id="buton">Retour</button>
+        <button class="btn-danger" onclick="promptPassword()">Supprimer l'historique</button>
     </div>
 
     <script>
         function goBack() {
             window.history.back();
+        }
+        function promptPassword() {
+            const password = prompt("Veuillez entrer le mot de passe pour supprimer l'historique :");
+            if (password) {
+                fetch("{{ route('admin.delete_history') }}", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        "X-CSRF-TOKEN": "{{ csrf_token() }}"
+                    },
+                    body: JSON.stringify({ password: password })
+                }).then(response => response.json()).then(data => {
+                    if (data.success) {
+                        alert("Historique supprimé avec succès.");
+                        location.reload();
+                    } else {
+                        alert("Mot de passe incorrect.");
+                    }
+                });
+            }
         }
     </script>
 </body>

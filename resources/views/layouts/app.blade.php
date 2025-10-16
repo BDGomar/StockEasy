@@ -18,12 +18,21 @@
             color: brown;
             font-weight: bold;
             font-family: Georgia, 'Times New Roman', Times, serif
+
+        }
+        .container{
+            padding: 5px !important;
+            background-color: white !important;
+        }
+        #nave{
+            height: 90px !important;
+            background-color: #50bbec  !important;
         }
     </style>
 </head>
 <body>
     <div id="app">
-        <nav class="navbar navbar-expand-md navbar-light bg-white shadow-sm">
+        <nav class="navbar navbar-expand-md navbar-light bg-white shadow-sm" id='nave'>
             <div class="container">
                 <a class="navbar-brand" href="{{ url('/') }}" id="nom">
                     {{ config('EasyStock', 'EasyStock') }}

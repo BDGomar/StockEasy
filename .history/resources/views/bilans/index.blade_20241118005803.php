@@ -1,0 +1,15 @@
+<div>
+    <h2>Bilan des encaissements</h2>
+    <ul>
+        @foreach($bilans as $bilan)
+            <li>Date : {{ $bilan->date }} - Montant : {{ number_format($bilan->montant, 2) }} € - Utilisateur : {{ $bilan->nom_utilisateur }}</li>
+        @endforeach
+    </ul>
+
+    <!-- Bouton pour créer un nouveau bilan -->
+        @csrf
+        <button type="submit" class="bg-blue-500 text-white px-4 py-2 rounded hover:bg-blue-700">
+            Nouveau bilan
+        </button>
+    </form>
+</div>

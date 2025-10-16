@@ -29,7 +29,20 @@ class AuthenticatedSessionController extends Controller
 
         $request->session()->regenerate();
 
-        return redirect()->intended(RouteServiceProvider::HOME);
+        // Obtenir le rôle de l'utilisateur authentifié
+    $role = Auth::user()->role;
+
+    // Redirection en fonction du rôle
+    switch ($role) {
+        case 'Admin':
+            return redirect()->route('admin.dashboard');
+        case 'Gestionnaire de Stock':
+            return redirect()->route('gestionnaire.dashboard');
+        case 'Vendeur':
+            return redirect()->route('vendeur.dashboard');
+        default:
+            return redirect()->intended(RouteServiceProvider::HOME);
+    }
     }
 
     /**

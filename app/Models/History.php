@@ -9,11 +9,16 @@ class History extends Model
     use HasFactory;
 
     protected $fillable = [
-        'product_name', 'type', 'quantity'
+        'product_name', 'type', 'quantity', 'user_name'
     ];
 
     public function product()
     {
         return $this->belongsTo(Product::class, 'product_name', 'name');
     }
+    public function user()
+{
+    return $this->belongsTo(User::class, 'user_name', 'name');
+}
+
 }

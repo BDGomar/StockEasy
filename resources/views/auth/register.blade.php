@@ -1,7 +1,17 @@
 <x-guest-layout>
     <form method="POST" action="{{ route('register') }}">
         @csrf
-
+<style>
+    #label{
+        color: rgba(240, 233, 233, 0.53);
+        font-weight: bold;
+        font-size: 20px;
+    }
+    .select{
+        width:170px;
+        border-radius: 10px;
+    }
+</style>
         <!-- Name -->
         <div>
             <x-input-label for="name" :value="__('Name')" />
@@ -37,6 +47,14 @@
                             name="password_confirmation" required autocomplete="new-password" />
 
             <x-input-error :messages="$errors->get('password_confirmation')" class="mt-2" />
+        </div><br>
+        <div class="form-group">
+            <label for="role" id="label">Role</label>
+            <select id="role" name="role" required class="select">
+                <option value="Vendeur">Vendeur</option>
+                <option value="Gestionnaire de Stock">Gestionnaire de stock</option>
+                <option value="Admin">Admin</option>
+            </select>
         </div>
 
         <div class="flex items-center justify-end mt-4">

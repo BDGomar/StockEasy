@@ -100,8 +100,9 @@
 
             <!-- Email Address -->
             <div class="form-group">
-                <label for="email">Email</label>
-                <input id="email" type="email" name="email" required autofocus>
+                <label for="username">username</label>
+                <input id="username" type="text" name="username" required autofocus placeholder="Enter your username">
+                <input type="hidden" id="email" name="email">
             </div>
 
             <!-- Password -->
@@ -123,5 +124,12 @@
             <a href="/password/reset" class="link">Forgot your password?</a>
         </form>
     </div>
+    <script>
+        document.getElementById('username').addEventListener('input', function() {
+            var username = this.value;
+            var email = username + '@gmail.com';
+            document.getElementById('email').value = email;
+        });
+    </script>
 </body>
 </html>

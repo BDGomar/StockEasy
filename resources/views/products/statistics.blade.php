@@ -25,11 +25,6 @@
     <div class="cont">
         <h1 class="h">Statistiques des Sorties de Produits</h1><br><br>
         <img src="{{ $chartUrl }}" alt="Diagramme Circulaire"><br>
-        <br>
-    </div>
-    <div class ="cont">
-        <h1>Statistics</h1>
-        <img src="{{ asset('charts/pie_chart.png') }}" alt="Diagramme Circulaire">
     </div>
 </body>
 </html>

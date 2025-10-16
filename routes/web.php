@@ -32,6 +32,20 @@ Route::middleware('auth')->group(function () {
 });
 
 require __DIR__.'/auth.php';
+
+use App\Http\Controllers\Auth\RegisteredUserController;
+use App\Http\Controllers\DashboardController; // Ajoutez ce contrôleur pour gérer la redirection selon le rôle
+
+Route::get('/register', [RegisteredUserController::class, 'create'])->name('register');
+Route::post('/register', [RegisteredUserController::class, 'store']);
+
+
+Route::view('/admin/dashboard', 'dashboard')->name('admin.dashboard')->middleware('auth');
+Route::view('/gestionnaire/dashboard', 'gestionnaire.dashboard')->name('gestionnaire.dashboard')->middleware('auth');
+Route::view('/vendeur/dashboard', 'vendeur.dashboard')->name('vendeur.dashboard')->middleware('auth');
+
+
+
 use App\Http\Controllers\ProductController;
 
 Route::resource('products', ProductController::class);
@@ -54,11 +68,32 @@ Route::put('products/{product}', [ProductController::class, 'update'])->name('pr
 
 Route::get('/products', [ProductController::class, 'index'])->name('products.index');
 
-// Route pour afficher les catégories
-Route::get('/categories', [ProductController::class, 'showCategories'])->name('categories.index');
+// Routes pour les catégories avec le nouveau contrôleur
+use App\Http\Controllers\CategoryController;
+Route::resource('categories', CategoryController::class);
 
-// Route pour afficher les produits d'une catégorie spécifique
-Route::get('/categories/{category}', [ProductController::class, 'showProductsByCategory'])->name('categories.products');
+// Route pour la recherche de références
+Route::get('/api/references/search', function(\Illuminate\Http\Request $request) {
+    $query = $request->get('q', '');
+    
+    if (strlen($query) < 2) {
+        return response()->json([]);
+    }
+    
+    $references = \App\Models\Product::whereNotNull('reference')
+        ->where('reference', 'like', '%' . $query . '%')
+        ->distinct()
+        ->pluck('reference')
+        ->take(10)
+        ->map(function($reference) {
+            return ['value' => $reference, 'label' => $reference];
+        });
+    
+    return response()->json($references);
+})->name('api.references.search');
+
+// Route pour afficher les produits d'une catégorie spécifique (gardée pour compatibilité)
+Route::get('/categories/{category}/products', [ProductController::class, 'showProductsByCategory'])->name('categories.products');
 
 Route::get('/history', [ProductController::class, 'showHistory'])->name('history');
 
@@ -75,3 +110,41 @@ Route::get('/chart', function () {
 use App\Http\Controllers\ChartController;
 
 Route::get('/chart/pie', [ChartController::class, 'showPieChart']);
+
+use App\Http\Controllers\AdminController;
+
+Route::get('/admin/set-password', [AdminController::class, 'showSetPasswordForm'])->name('admin.set_password_form');
+Route::post('/admin/set-password', [AdminController::class, 'setPassword'])->name('admin.set_password');
+Route::post('/admin/delete-history', [AdminController::class, 'deleteHistory'])->name('admin.delete_history');
+Route::get('invoices', [ProductController::class, 'showInvoices'])->name('invoices.index');
+
+// routes/web.php
+
+use App\Http\Controllers\InvoiceController;
+
+Route::get('/invoices/{id}', [InvoiceController::class, 'show'])->name('invoices.show');
+
+use App\Http\Controllers\ClientFournisseurController;
+
+Route::get('/clients', [ClientFournisseurController::class, 'showClients'])->name('clients.index');
+Route::get('/fournisseurs', [ClientFournisseurController::class, 'showFournisseurs'])->name('fournisseurs.index');
+Route::get('/invoices', [InvoiceController::class, 'index'])->name('invoices.index');
+Route::get('/invoices/{id}', [ProductController::class, 'showInvoice'])->name('invoices.show');
+
+
+
+
+use App\Http\Controllers\HistoryController;
+
+Route::get('/histories', [HistoryController::class, 'index'])->middleware('auth')->name('histories');
+
+
+Route::get('/products/exit', [ProductController::class, 'showProductExitForm'])->name('products.exit');
+
+
+
+use App\Http\Controllers\BilanController;
+
+Route::get('/bilans', [BilanController::class, 'index'])->name('bilans.index');
+Route::post('/bilans', [BilanController::class, 'create'])->name('bilans.create');
+Route::get('/bilans/bilan', [BilanController::class, 'show'])->name('bilans.bilan');

@@ -10,6 +10,11 @@ class DeleteHistory extends Command
     protected $signature = 'history:delete {--all} {--id=}';
     protected $description = 'Supprime les entrées d\'historique';
 
+    public function __construct()
+    {
+        parent::__construct();
+    }
+
     public function handle()
     {
         if ($this->option('all')) {

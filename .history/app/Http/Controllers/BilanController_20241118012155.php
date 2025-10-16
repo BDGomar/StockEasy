@@ -1,0 +1,46 @@
+<?php
+namespace App\Http\Controllers;
+
+use Illuminate\Http\Request;
+use App\Models\Bilan;
+use App\Models\Invoice;
+use Carbon\Carbon;
+use Illuminate\Support\Facades\Auth;
+
+class BilanController extends Controller
+{
+    public function index()
+    {
+        $bilans = Bilan::all();
+        return view('bilans.index', compact('bilans'));
+    }
+
+    public function create()
+    {
+        / Vérifiez si un bilan existe déjà pour aujourd'hui
+4    $existingBilan = Bilan::whereDate('date', Carbon::today())->first();
+5
+6    if ($existingBilan) {
+7        r
+        // Calcule la somme totale des encaissements de la journée
+        $total = Invoice::whereDate('created_at', Carbon::today())->sum('total');
+        $userName = Auth::user()->name;
+
+        // Crée un nouveau bilan
+        Bilan::create([
+            'date' => Carbon::today(),
+            'montant' => $total,
+            'user_name' => $userName,
+        ]);
+
+        if(Auth::user()->role === 'Admin'){
+            return redirect()->route('dashboard')->with('success', 'Nouveau bilan créé avec succès.');
+        }
+        elseif(Auth::user()->role === 'Vendeur'){
+            return redirect()->route('vendeur.dasboard')->with('success', 'Nouveau bilan créé avec succès.');
+        }
+        else{
+            return redirect()->route('gestionnaire.dashboard')->with('success', 'Produit mis à jour avec');
+        }
+    }
+}
