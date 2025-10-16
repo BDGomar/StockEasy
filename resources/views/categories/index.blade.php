@@ -1,18 +1,10 @@
-<!DOCTYPE html>
-<html lang="fr">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Catégories</title>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
-    <!-- DataTables CSS avec thème personnalisé bleu/blanc -->
-    <link rel="stylesheet" href="https://cdn.datatables.net/1.13.6/css/jquery.dataTables.min.css">
-    <link rel="stylesheet" href="https://cdn.datatables.net/buttons/2.4.1/css/buttons.dataTables.min.css">
+
+
     <style>
         body {
             font-family: Arial, sans-serif;
             background-color: #f4f4f4;
-            margin: 0;
+            margin-top: 70px;
             padding: 0;
         }
 
@@ -106,7 +98,7 @@
             border-radius: 12px;
             box-shadow: 0 4px 12px rgba(0, 123, 255, 0.15);
             overflow: hidden;
-            margin-bottom: 20px;
+            margin-bottom: 10px;
             border: 2px solid #e3f2fd;
         }
 
@@ -324,8 +316,7 @@
             }
         }
     </style>
-</head>
-<body>
+
     <div class="container">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
             <h1 style="margin: 0;">Gestion des Catégories</h1>
@@ -605,5 +596,3 @@
         });
     </script>
 
-</body>
-</html>

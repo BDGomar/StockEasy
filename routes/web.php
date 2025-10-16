@@ -72,7 +72,65 @@ Route::get('/products', [ProductController::class, 'index'])->name('products.ind
 use App\Http\Controllers\CategoryController;
 Route::resource('categories', CategoryController::class);
 
-// Route pour la recherche de références
+// Route pour récupérer toutes les références
+Route::get('/api/products/references', function() {
+    $references = \App\Models\Product::whereNotNull('reference')
+        ->where('reference', '!=', '')
+        ->distinct()
+        ->pluck('reference')
+        ->map(function($reference) {
+            return ['value' => $reference, 'label' => $reference];
+        });
+    
+    return response()->json($references);
+})->name('api.products.references');
+
+// Route de débogage pour voir toutes les références
+Route::get('/debug/references', function() {
+    $allProducts = \App\Models\Product::with('category')->get();
+    $references = \App\Models\Product::whereNotNull('reference')
+        ->where('reference', '!=', '')
+        ->distinct()
+        ->pluck('reference');
+    
+    echo "<h2>Débogage des références</h2>";
+    echo "<h3>Tous les produits avec leurs références :</h3>";
+    echo "<table border='1' style='border-collapse: collapse; width: 100%;'>";
+    echo "<tr><th>ID</th><th>Nom</th><th>Référence</th><th>Catégorie</th><th>Quantité</th><th>Prix</th></tr>";
+    
+    foreach($allProducts as $product) {
+        $reference = $product->reference ?? 'NULL';
+        $categoryName = $product->category ? $product->category->name : 'Aucune';
+        echo "<tr>";
+        echo "<td>{$product->id}</td>";
+        echo "<td>{$product->name}</td>";
+        echo "<td style='background-color: " . ($reference === 'NULL' ? '#ffebee' : '#e8f5e8') . ";'>{$reference}</td>";
+        echo "<td>{$categoryName}</td>";
+        echo "<td>{$product->quantity}</td>";
+        echo "<td>{$product->price}</td>";
+        echo "</tr>";
+    }
+    
+    echo "</table>";
+    
+    echo "<h3>Références distinctes trouvées par l'API :</h3>";
+    echo "<ul>";
+    foreach($references as $reference) {
+        echo "<li>{$reference}</li>";
+    }
+    echo "</ul>";
+    
+    echo "<p><strong>Total de références distinctes :</strong> " . $references->count() . "</p>";
+    
+    return '';
+});
+
+// Route pour tester la fonction JavaScript
+Route::get('/debug/test-autocomplete', function() {
+    return view('debug.autocomplete-test');
+});
+
+// Route pour la recherche de références (gardée pour compatibilité)
 Route::get('/api/references/search', function(\Illuminate\Http\Request $request) {
     $query = $request->get('q', '');
     

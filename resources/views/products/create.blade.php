@@ -1,14 +1,9 @@
-<!DOCTYPE html>
-<html lang="fr">
-<head>
-    <meta charset="UTF-8">
-    <title>Créer un nouveau produit</title>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+
     <style>
         body {
             font-family: Arial, sans-serif;
             background-color: #f4f4f4;
-            margin: 0;
+            margin-top: 50px;
             padding: 0;
         }
         #buton {
@@ -217,8 +212,7 @@
             background-color: #138496;
         }
     </style>
-</head>
-<body>
+
     <div class="container1">
         <h1>Ajouter un nouveau produit</h1>
 
@@ -405,5 +399,3 @@
         });
     </script>
 
-</body>
-</html>
