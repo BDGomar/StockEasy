@@ -178,7 +178,25 @@
         @endif
 
         <div style="margin-top: 30px; text-align: center;">
-            <a href="{{ route('dashboard') }}?tab=category" class="btn-primary btn-secondary">Retour aux catégories</a>
+            @php
+                $role = auth()->user()->role;
+                $dashboardRoute = 'dashboard';
+                switch ($role) {
+                    case 'Admin':
+                        $dashboardRoute = 'admin.dashboard';
+                        break;
+                    case 'Gestionnaire de Stock':
+                        $dashboardRoute = 'gestionnaire.dashboard';
+                        break;
+                    case 'Vendeur':
+                        $dashboardRoute = 'vendeur.dashboard';
+                        break;
+                    default:
+                        $dashboardRoute = 'dashboard';
+                        break;
+                }
+            @endphp
+            <a href="{{ route($dashboardRoute) }}?tab=category" class="btn-primary btn-secondary">Retour aux catégories</a>
             <a href="{{ route('categories.edit', $category->id) }}" class="btn-primary" style="background-color: #28a745;">Modifier cette catégorie</a>
         </div>
     </div>

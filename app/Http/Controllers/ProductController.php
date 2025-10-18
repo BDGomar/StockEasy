@@ -65,7 +65,8 @@ class ProductController extends Controller
 
     public function showExitForm()
     {
-        return view('products.exit');
+        $products = Product::all(); // Récupère tous les produits
+        return view('products.exit', compact('products'));
     }
 
 

@@ -47,7 +47,18 @@ class CategoryController extends Controller
             'is_active' => true
         ]);
 
-        return redirect()->route('dashboard')->with('success', 'Catégorie "' . $request->name . '" créée avec succès !')->with('active_tab', 'category');
+        // Redirection selon le rôle de l'utilisateur
+        $role = auth()->user()->role;
+        switch ($role) {
+            case 'Admin':
+                return redirect()->route('admin.dashboard')->with('success', 'Catégorie "' . $request->name . '" créée avec succès !')->with('active_tab', 'category');
+            case 'Gestionnaire de Stock':
+                return redirect()->route('gestionnaire.dashboard')->with('success', 'Catégorie "' . $request->name . '" créée avec succès !')->with('active_tab', 'category');
+            case 'Vendeur':
+                return redirect()->route('vendeur.dashboard')->with('success', 'Catégorie "' . $request->name . '" créée avec succès !')->with('active_tab', 'category');
+            default:
+                return redirect()->route('dashboard')->with('success', 'Catégorie "' . $request->name . '" créée avec succès !')->with('active_tab', 'category');
+        }
     }
 
     /**
@@ -91,7 +102,18 @@ class CategoryController extends Controller
             'is_active' => $request->has('is_active')
         ]);
 
-        return redirect()->route('dashboard')->with('success', 'Catégorie "' . $category->name . '" mise à jour avec succès !')->with('active_tab', 'category');
+        // Redirection selon le rôle de l'utilisateur
+        $role = auth()->user()->role;
+        switch ($role) {
+            case 'Admin':
+                return redirect()->route('admin.dashboard')->with('success', 'Catégorie "' . $category->name . '" mise à jour avec succès !')->with('active_tab', 'category');
+            case 'Gestionnaire de Stock':
+                return redirect()->route('gestionnaire.dashboard')->with('success', 'Catégorie "' . $category->name . '" mise à jour avec succès !')->with('active_tab', 'category');
+            case 'Vendeur':
+                return redirect()->route('vendeur.dashboard')->with('success', 'Catégorie "' . $category->name . '" mise à jour avec succès !')->with('active_tab', 'category');
+            default:
+                return redirect()->route('dashboard')->with('success', 'Catégorie "' . $category->name . '" mise à jour avec succès !')->with('active_tab', 'category');
+        }
     }
 
     /**
@@ -101,15 +123,49 @@ class CategoryController extends Controller
     {
         // Vérifier s'il y a des produits dans cette catégorie
         if ($category->products()->count() > 0) {
-            return redirect()->route('dashboard')
-                ->with('error', 'Impossible de supprimer cette catégorie car elle contient des produits.')
-                ->with('active_tab', 'category');
+            // Redirection selon le rôle de l'utilisateur pour l'erreur
+            $role = auth()->user()->role;
+            switch ($role) {
+                case 'Admin':
+                    return redirect()->route('admin.dashboard')
+                        ->with('error', 'Impossible de supprimer cette catégorie car elle contient des produits.')
+                        ->with('active_tab', 'category');
+                case 'Gestionnaire de Stock':
+                    return redirect()->route('gestionnaire.dashboard')
+                        ->with('error', 'Impossible de supprimer cette catégorie car elle contient des produits.')
+                        ->with('active_tab', 'category');
+                case 'Vendeur':
+                    return redirect()->route('vendeur.dashboard')
+                        ->with('error', 'Impossible de supprimer cette catégorie car elle contient des produits.')
+                        ->with('active_tab', 'category');
+                default:
+                    return redirect()->route('dashboard')
+                        ->with('error', 'Impossible de supprimer cette catégorie car elle contient des produits.')
+                        ->with('active_tab', 'category');
+            }
         }
 
         $category->delete();
 
-        return redirect()->route('dashboard')
-            ->with('success', 'Catégorie "' . $category->name . '" supprimée avec succès !')
-            ->with('active_tab', 'category');
+        // Redirection selon le rôle de l'utilisateur pour le succès
+        $role = auth()->user()->role;
+        switch ($role) {
+            case 'Admin':
+                return redirect()->route('admin.dashboard')
+                    ->with('success', 'Catégorie "' . $category->name . '" supprimée avec succès !')
+                    ->with('active_tab', 'category');
+            case 'Gestionnaire de Stock':
+                return redirect()->route('gestionnaire.dashboard')
+                    ->with('success', 'Catégorie "' . $category->name . '" supprimée avec succès !')
+                    ->with('active_tab', 'category');
+            case 'Vendeur':
+                return redirect()->route('vendeur.dashboard')
+                    ->with('success', 'Catégorie "' . $category->name . '" supprimée avec succès !')
+                    ->with('active_tab', 'category');
+            default:
+                return redirect()->route('dashboard')
+                    ->with('success', 'Catégorie "' . $category->name . '" supprimée avec succès !')
+                    ->with('active_tab', 'category');
+        }
     }
 }
