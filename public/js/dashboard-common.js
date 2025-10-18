@@ -644,79 +644,6 @@
     `;
     document.head.appendChild(style);
     
-    // Fonction d'export PDF pour le dashboard
-    function exportToPDF() {
-        // Initialiser jsPDF
-        const { jsPDF } = window.jspdf;
-        const doc = new jsPDF();
-        
-        // En-tête du document
-        doc.setFontSize(20);
-        doc.setFont(undefined, 'bold');
-        doc.text('Liste des Produits', 14, 22);
-        
-        doc.setFontSize(10);
-        doc.setFont(undefined, 'normal');
-        doc.text('Généré le ' + new Date().toLocaleDateString('fr-FR'), 14, 30);
-        
-        // Préparer les données du tableau
-        const tableData = [];
-        const tableColumns = ['Nom', 'Référence', 'Catégorie', 'Quantité', 'Prix'];
-        
-        $('#productsTable tbody tr:visible').each(function() {
-            const row = $(this);
-            const cells = row.find('td');
-            
-            if (cells.length > 0) {
-                const name = cells.eq(0).text().trim();
-                const reference = cells.eq(1).text().trim();
-                const category = cells.eq(2).text().trim();
-                const quantity = cells.eq(3).text().trim();
-                const price = cells.eq(4).text().trim();
-                
-                tableData.push([name, reference, category, quantity, price]);
-            }
-        });
-        
-        // Générer le tableau PDF
-        doc.autoTable({
-            head: [tableColumns],
-            body: tableData,
-            startY: 40,
-            styles: {
-                fontSize: 9,
-                cellPadding: 3
-            },
-            headStyles: {
-                fillColor: [25, 118, 210],
-                textColor: 255,
-                fontStyle: 'bold'
-            },
-            alternateRowStyles: {
-                fillColor: [245, 245, 245]
-            },
-            columnStyles: {
-                0: { cellWidth: 40 }, // Nom
-                1: { cellWidth: 30 }, // Référence
-                2: { cellWidth: 35 }, // Catégorie
-                3: { cellWidth: 25 }, // Quantité
-                4: { cellWidth: 30 }  // Prix
-            }
-        });
-        
-        // Pied de page
-        const pageCount = doc.internal.getNumberOfPages();
-        for (let i = 1; i <= pageCount; i++) {
-            doc.setPage(i);
-            doc.setFontSize(8);
-            doc.text('Page ' + i + ' sur ' + pageCount, 
-                doc.internal.pageSize.width - 40, 
-                doc.internal.pageSize.height - 10);
-        }
-        
-        // Télécharger le PDF
-        doc.save('liste_produits_' + new Date().toLocaleDateString('fr-FR') + '.pdf');
-    }
     
     // Fonction de recherche simple pour le dashboard
     function searchProducts() {
@@ -754,24 +681,51 @@
             return;
         }
         
-        const tableClone = table.cloneNode(true);
+        // Vérifier si DataTables est initialisé sur ce tableau
+        let tableHTML = '';
         
-        // Supprimer les boutons d'action pour l'impression
-        const actionCells = tableClone.querySelectorAll('td:last-child');
-        actionCells.forEach(cell => {
-            if (cell.querySelector('.btn-warning, .btn-danger, .btn-primary')) {
-                cell.innerHTML = '-';
+        if (typeof $ !== 'undefined' && $.fn.DataTable && $.fn.DataTable.isDataTable(table)) {
+            console.log('DataTables détecté, récupération de toutes les données');
+            const dataTable = $(table).DataTable();
+            
+            // Récupérer toutes les données (toutes les pages)
+            const allData = dataTable.data().toArray();
+            const tableColumns = dataTable.columns().header().toArray().map(th => th.textContent.trim());
+            
+            console.log('Données récupérées:', allData.length, 'lignes');
+            
+            if (allData.length === 0) {
+                alert('Aucune donnée trouvée pour l\'impression');
+                printWindow.close();
+                return;
             }
-        });
+            
+            // Créer le HTML du tableau avec toutes les données
+            tableHTML = createTableHTMLFromData(allData, tableColumns);
+        } else {
+            console.log('DataTables non détecté, utilisation du DOM');
+            // Fallback: utiliser le DOM normal
+            const tableClone = table.cloneNode(true);
+            
+            // Supprimer les boutons d'action pour l'impression
+            const actionCells = tableClone.querySelectorAll('td:last-child');
+            actionCells.forEach(cell => {
+                if (cell.querySelector('.btn-warning, .btn-danger, .btn-primary')) {
+                    cell.innerHTML = '-';
+                }
+            });
 
-        // Vérifier que le tableau a du contenu
-        const rows = tableClone.querySelectorAll('tbody tr');
-        console.log('Nombre de lignes trouvées:', rows.length);
-        
-        if (rows.length === 0) {
-            alert('Le tableau ne contient aucune donnée à imprimer');
-            printWindow.close();
-            return;
+            // Vérifier que le tableau a du contenu
+            const rows = tableClone.querySelectorAll('tbody tr');
+            console.log('Nombre de lignes trouvées:', rows.length);
+            
+            if (rows.length === 0) {
+                alert('Le tableau ne contient aucune donnée à imprimer');
+                printWindow.close();
+                return;
+            }
+            
+            tableHTML = tableClone.outerHTML;
         }
 
         printWindow.document.write(`
@@ -841,7 +795,7 @@
                 <div class="print-info">
                     Généré le ${new Date().toLocaleDateString('fr-FR')} à ${new Date().toLocaleTimeString('fr-FR')}
                 </div>
-                ${tableClone.outerHTML}
+                ${tableHTML}
             </body>
             </html>
         `);
@@ -849,6 +803,36 @@
         printWindow.document.close();
         printWindow.focus();
         printWindow.print();
+    }
+    
+    // Fonction pour créer le HTML du tableau à partir des données DataTables
+    function createTableHTMLFromData(data, columns) {
+        let html = '<table class="products-table" style="width: 100%; border-collapse: collapse; font-size: 14px;">';
+        
+        // En-tête
+        html += '<thead style="background: linear-gradient(135deg, #1976d2 0%, #1565c0 100%); color: white;">';
+        html += '<tr>';
+        columns.forEach(column => {
+            html += `<th style="padding: 20px 15px; text-align: left; font-weight: 600; font-size: 14px; text-transform: uppercase; letter-spacing: 0.5px; border-bottom: 2px solid rgba(255, 255, 255, 0.2);">${column}</th>`;
+        });
+        html += '</tr>';
+        html += '</thead>';
+        
+        // Corps
+        html += '<tbody>';
+        data.forEach((row, index) => {
+            const rowClass = index % 2 === 0 ? '' : 'style="background-color: #f9f9f9;"';
+            html += `<tr ${rowClass}>`;
+            row.forEach(cell => {
+                const cellContent = typeof cell === 'string' ? cell : (cell.textContent || cell.innerHTML || '');
+                html += `<td style="padding: 18px 15px; vertical-align: middle; border-bottom: 1px solid #e9ecef;">${cellContent}</td>`;
+            });
+            html += '</tr>';
+        });
+        html += '</tbody>';
+        html += '</table>';
+        
+        return html;
     }
 
     // Fonction d'impression spécifique pour les factures
@@ -966,10 +950,6 @@
         doc.setFont(undefined, 'normal');
         doc.text('Généré le ' + new Date().toLocaleDateString('fr-FR'), 14, 30);
         
-        // Préparer les données du tableau
-        const tableData = [];
-        const tableColumns = ['Nom', 'Référence', 'Catégorie', 'Quantité', 'Prix'];
-        
         // Chercher le tableau dans le main-content
         const mainContent = document.getElementById('main-content');
         const table = mainContent.querySelector('.products-table') || mainContent.querySelector('table');
@@ -979,26 +959,58 @@
             return;
         }
         
-        // Récupérer les données du tableau
-        const rows = table.querySelectorAll('tbody tr');
-        console.log('Nombre de lignes pour PDF:', rows.length);
+        // Préparer les données du tableau
+        let tableData = [];
+        let tableColumns = ['Nom', 'Référence', 'Catégorie', 'Quantité', 'Prix'];
         
-        rows.forEach(row => {
-            const cells = row.querySelectorAll('td');
-            if (cells.length >= 5) {
-                const name = cells[0].textContent.trim();
-                const reference = cells[1].textContent.trim();
-                const category = cells[2].textContent.trim();
-                const quantity = cells[3].textContent.trim();
-                const price = cells[4].textContent.trim();
-                
-                tableData.push([name, reference, category, quantity, price]);
+        // Vérifier si DataTables est initialisé sur ce tableau
+        if (typeof $ !== 'undefined' && $.fn.DataTable && $.fn.DataTable.isDataTable(table)) {
+            console.log('DataTables détecté pour PDF, récupération de toutes les données');
+            const dataTable = $(table).DataTable();
+            
+            // Récupérer toutes les données (toutes les pages)
+            const allData = dataTable.data().toArray();
+            tableColumns = dataTable.columns().header().toArray().map(th => th.textContent.trim());
+            
+            console.log('Données récupérées pour PDF:', allData.length, 'lignes');
+            
+            if (allData.length === 0) {
+                alert('Aucune donnée trouvée pour l\'export PDF');
+                return;
             }
-        });
-        
-        if (tableData.length === 0) {
-            alert('Aucune donnée trouvée pour l\'export PDF');
-            return;
+            
+            // Convertir les données DataTables en format pour PDF
+            allData.forEach(row => {
+                const rowData = [];
+                row.forEach(cell => {
+                    const cellContent = typeof cell === 'string' ? cell : (cell.textContent || cell.innerHTML || '');
+                    rowData.push(cellContent.trim());
+                });
+                tableData.push(rowData);
+            });
+        } else {
+            console.log('DataTables non détecté pour PDF, utilisation du DOM');
+            // Fallback: utiliser le DOM normal
+            const rows = table.querySelectorAll('tbody tr');
+            console.log('Nombre de lignes pour PDF:', rows.length);
+            
+            rows.forEach(row => {
+                const cells = row.querySelectorAll('td');
+                if (cells.length >= 5) {
+                    const name = cells[0].textContent.trim();
+                    const reference = cells[1].textContent.trim();
+                    const category = cells[2].textContent.trim();
+                    const quantity = cells[3].textContent.trim();
+                    const price = cells[4].textContent.trim();
+                    
+                    tableData.push([name, reference, category, quantity, price]);
+                }
+            });
+            
+            if (tableData.length === 0) {
+                alert('Aucune donnée trouvée pour l\'export PDF');
+                return;
+            }
         }
         
         // Générer le tableau PDF
@@ -2281,10 +2293,369 @@
         console.log('Export Excel du journal terminé');
     }
 
+    // Fonction d'export PDF pour le stock
+    function exportStockToPDF() {
+        console.log('Fonction exportStockToPDF appelée');
+        
+        // Initialiser jsPDF
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF();
+        
+        // En-tête du document
+        doc.setFontSize(20);
+        doc.setFont(undefined, 'bold');
+        doc.text('Liste des Produits - Stock', 14, 22);
+        
+        doc.setFontSize(10);
+        doc.setFont(undefined, 'normal');
+        doc.text('Généré le ' + new Date().toLocaleDateString('fr-FR'), 14, 30);
+        
+        // Chercher le tableau dans le main-content
+        const mainContent = document.getElementById('main-content');
+        const table = mainContent.querySelector('.products-table') || mainContent.querySelector('table');
+        
+        if (!table) {
+            alert('Aucun tableau de stock trouvé pour l\'export PDF');
+            return;
+        }
+        
+        // Préparer les données du tableau
+        let tableData = [];
+        let tableColumns = ['Nom', 'Référence', 'Catégorie', 'Quantité', 'Prix'];
+        
+        // Vérifier si DataTables est initialisé sur ce tableau
+        if (typeof $ !== 'undefined' && $.fn.DataTable && $.fn.DataTable.isDataTable(table)) {
+            console.log('DataTables détecté pour stock PDF, récupération de toutes les données');
+            const dataTable = $(table).DataTable();
+            
+            // Récupérer toutes les données (toutes les pages)
+            const allData = dataTable.data().toArray();
+            tableColumns = dataTable.columns().header().toArray().map(th => th.textContent.trim());
+            
+            console.log('Données récupérées pour stock PDF:', allData.length, 'lignes');
+            
+            if (allData.length === 0) {
+                alert('Aucune donnée trouvée pour l\'export PDF');
+                return;
+            }
+            
+            // Convertir les données DataTables en format pour PDF
+            allData.forEach(row => {
+                const rowData = [];
+                row.forEach(cell => {
+                    const cellContent = typeof cell === 'string' ? cell : (cell.textContent || cell.innerHTML || '');
+                    rowData.push(cellContent.trim());
+                });
+                tableData.push(rowData);
+            });
+        } else {
+            console.log('DataTables non détecté pour stock PDF, utilisation du DOM');
+            // Fallback: utiliser le DOM normal
+            const rows = table.querySelectorAll('tbody tr');
+            console.log('Nombre de lignes pour stock PDF:', rows.length);
+            
+            rows.forEach(row => {
+                const cells = row.querySelectorAll('td');
+                if (cells.length >= 5) {
+                    const name = cells[0].textContent.trim();
+                    const reference = cells[1].textContent.trim();
+                    const category = cells[2].textContent.trim();
+                    const quantity = cells[3].textContent.trim();
+                    const price = cells[4].textContent.trim();
+                    
+                    tableData.push([name, reference, category, quantity, price]);
+                }
+            });
+            
+            if (tableData.length === 0) {
+                alert('Aucune donnée trouvée pour l\'export PDF');
+                return;
+            }
+        }
+        
+        // Générer le tableau PDF
+        doc.autoTable({
+            head: [tableColumns],
+            body: tableData,
+            startY: 40,
+            styles: {
+                fontSize: 9,
+                cellPadding: 3
+            },
+            headStyles: {
+                fillColor: [25, 118, 210],
+                textColor: 255,
+                fontStyle: 'bold'
+            },
+            alternateRowStyles: {
+                fillColor: [245, 245, 245]
+            },
+            columnStyles: {
+                0: { cellWidth: 40 }, // Nom
+                1: { cellWidth: 30 }, // Référence
+                2: { cellWidth: 35 }, // Catégorie
+                3: { cellWidth: 25 }, // Quantité
+                4: { cellWidth: 30 }  // Prix
+            }
+        });
+        
+        // Pied de page
+        const pageCount = doc.internal.getNumberOfPages();
+        for (let i = 1; i <= pageCount; i++) {
+            doc.setPage(i);
+            doc.setFontSize(8);
+            doc.text('Page ' + i + ' sur ' + pageCount, 
+                doc.internal.pageSize.width - 40, 
+                doc.internal.pageSize.height - 10);
+        }
+        
+        // Télécharger le PDF
+        doc.save('stock_produits_' + new Date().toLocaleDateString('fr-FR') + '.pdf');
+    }
+    
+    // Fonction d'impression pour le stock
+    function printStockTable() {
+        console.log('Fonction printStockTable appelée');
+        
+        // Créer une version imprimable
+        const printWindow = window.open('', '_blank');
+        
+        // Chercher le tableau dans le main-content
+        const mainContent = document.getElementById('main-content');
+        const table = mainContent.querySelector('.products-table') || mainContent.querySelector('table');
+        
+        console.log('Tableau de stock trouvé:', table);
+        
+        if (!table) {
+            alert('Aucun tableau de stock à imprimer trouvé');
+            printWindow.close();
+            return;
+        }
+        
+        // Vérifier si DataTables est initialisé sur ce tableau
+        let tableHTML = '';
+        
+        if (typeof $ !== 'undefined' && $.fn.DataTable && $.fn.DataTable.isDataTable(table)) {
+            console.log('DataTables détecté pour stock, récupération de toutes les données');
+            const dataTable = $(table).DataTable();
+            
+            // Récupérer toutes les données (toutes les pages)
+            const allData = dataTable.data().toArray();
+            const tableColumns = dataTable.columns().header().toArray().map(th => th.textContent.trim());
+            
+            console.log('Données récupérées pour stock:', allData.length, 'lignes');
+            
+            if (allData.length === 0) {
+                alert('Aucune donnée trouvée pour l\'impression');
+                printWindow.close();
+                return;
+            }
+            
+            // Créer le HTML du tableau avec toutes les données
+            tableHTML = createTableHTMLFromData(allData, tableColumns);
+        } else {
+            console.log('DataTables non détecté pour stock, utilisation du DOM');
+            // Fallback: utiliser le DOM normal
+            const tableClone = table.cloneNode(true);
+            
+            // Supprimer les boutons d'action pour l'impression
+            const actionCells = tableClone.querySelectorAll('td:last-child');
+            actionCells.forEach(cell => {
+                if (cell.querySelector('.btn-warning, .btn-danger, .btn-primary')) {
+                    cell.innerHTML = '-';
+                }
+            });
+
+            // Vérifier que le tableau a du contenu
+            const rows = tableClone.querySelectorAll('tbody tr');
+            console.log('Nombre de lignes trouvées pour stock:', rows.length);
+            
+            if (rows.length === 0) {
+                alert('Le tableau ne contient aucune donnée à imprimer');
+                printWindow.close();
+                return;
+            }
+            
+            tableHTML = tableClone.outerHTML;
+        }
+
+        printWindow.document.write(`
+            <!DOCTYPE html>
+            <html>
+            <head>
+                <title>Liste des Produits - Stock</title>
+                <style>
+                    body { 
+                        font-family: Arial, sans-serif; 
+                        margin: 20px; 
+                        color: #333;
+                    }
+                    h1 { 
+                        text-align: center; 
+                        color: #1976d2; 
+                        margin-bottom: 30px;
+                    }
+                    table { 
+                        width: 100%; 
+                        border-collapse: collapse; 
+                        margin-top: 20px; 
+                        box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+                    }
+                    th, td { 
+                        border: 1px solid #ddd; 
+                        padding: 12px; 
+                        text-align: left; 
+                    }
+                    th { 
+                        background-color: #1976d2; 
+                        color: white; 
+                        font-weight: bold; 
+                        text-transform: uppercase;
+                        letter-spacing: 0.5px;
+                    }
+                    tr:nth-child(even) { 
+                        background-color: #f9f9f9; 
+                    }
+                    tr:hover { 
+                        background-color: #e3f2fd; 
+                    }
+                    .low-stock { 
+                        background-color: #ffebee !important; 
+                        color: #c62828 !important; 
+                    }
+                    .category-name { 
+                        font-weight: bold; 
+                        padding: 4px 8px; 
+                        border-radius: 4px; 
+                        font-size: 12px; 
+                    }
+                    .print-info {
+                        text-align: center;
+                        margin-bottom: 20px;
+                        color: #666;
+                        font-size: 14px;
+                    }
+                    @media print {
+                        body { margin: 0; }
+                        .print-info { display: none; }
+                    }
+                </style>
+            </head>
+            <body>
+                <h1>Liste des Produits - Stock</h1>
+                <div class="print-info">
+                    Généré le ${new Date().toLocaleDateString('fr-FR')} à ${new Date().toLocaleTimeString('fr-FR')}
+                </div>
+                ${tableHTML}
+            </body>
+            </html>
+        `);
+        
+        printWindow.document.close();
+        printWindow.focus();
+        printWindow.print();
+    }
+    
+    // Fonction d'export Excel pour le stock
+    function exportStockToExcel() {
+        console.log('Fonction exportStockToExcel appelée');
+        
+        // Chercher le tableau dans le main-content
+        const mainContent = document.getElementById('main-content');
+        const table = mainContent.querySelector('.products-table') || mainContent.querySelector('table');
+        
+        if (!table) {
+            alert('Aucun tableau de stock trouvé pour l\'export');
+            return;
+        }
+        
+        // Récupérer les données du tableau
+        let data = [];
+        
+        // Vérifier si DataTables est initialisé sur ce tableau
+        if (typeof $ !== 'undefined' && $.fn.DataTable && $.fn.DataTable.isDataTable(table)) {
+            console.log('DataTables détecté pour stock Excel, récupération de toutes les données');
+            const dataTable = $(table).DataTable();
+            
+            // Récupérer toutes les données (toutes les pages)
+            const allData = dataTable.data().toArray();
+            const tableColumns = dataTable.columns().header().toArray().map(th => th.textContent.trim());
+            
+            console.log('Données récupérées pour stock Excel:', allData.length, 'lignes');
+            
+            if (allData.length === 0) {
+                alert('Aucune donnée à exporter');
+                return;
+            }
+            
+            // En-têtes
+            data.push(tableColumns);
+            
+            // Données
+            allData.forEach(row => {
+                const rowData = [];
+                row.forEach(cell => {
+                    const cellContent = typeof cell === 'string' ? cell : (cell.textContent || cell.innerHTML || '');
+                    rowData.push(cellContent.trim());
+                });
+                data.push(rowData);
+            });
+        } else {
+            console.log('DataTables non détecté pour stock Excel, utilisation du DOM');
+            // Fallback: utiliser le DOM normal
+            const rows = table.querySelectorAll('tbody tr');
+            
+            // En-têtes
+            data.push(['Nom', 'Référence', 'Catégorie', 'Quantité', 'Prix']);
+            
+            // Données
+            rows.forEach(row => {
+                const cells = row.querySelectorAll('td');
+                if (cells.length >= 5) {
+                    const name = cells[0].textContent.trim();
+                    const reference = cells[1].textContent.trim();
+                    const category = cells[2].textContent.trim();
+                    const quantity = cells[3].textContent.trim();
+                    const price = cells[4].textContent.trim();
+                    data.push([name, reference, category, quantity, price]);
+                }
+            });
+            
+            if (data.length <= 1) {
+                alert('Aucune donnée à exporter');
+                return;
+            }
+        }
+        
+        // Créer le fichier Excel
+        const wb = XLSX.utils.book_new();
+        const ws = XLSX.utils.aoa_to_sheet(data);
+        
+        // Ajuster la largeur des colonnes
+        ws['!cols'] = [
+            { wch: 30 }, // Nom
+            { wch: 20 }, // Référence
+            { wch: 25 }, // Catégorie
+            { wch: 15 }, // Quantité
+            { wch: 20 }  // Prix
+        ];
+        
+        XLSX.utils.book_append_sheet(wb, ws, 'Stock');
+        
+        // Télécharger le fichier
+        const fileName = 'stock_produits_' + new Date().toISOString().split('T')[0] + '.xlsx';
+        XLSX.writeFile(wb, fileName);
+        
+        console.log('Export Excel du stock terminé');
+    }
+
     // Rendre les fonctions accessibles globalement
     window.printTable = printTable;
     window.printInvoicesTable = printInvoicesTable;
     window.exportToPDF = exportToPDF;
+    window.exportStockToPDF = exportStockToPDF;
+    window.printStockTable = printStockTable;
+    window.exportStockToExcel = exportStockToExcel;
     window.applyDateFilter = applyDateFilter;
     window.clearDateFilter = clearDateFilter;
     window.initializeDateFilter = initializeDateFilter;
