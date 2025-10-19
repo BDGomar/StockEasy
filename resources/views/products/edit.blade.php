@@ -142,12 +142,18 @@
         </div>
             
             <div class="form-group">
-                <label for="reference"><i class="fas fa-barcode"></i> Référence de l'article</label>
-                <div class="autocomplete-container">
-                    <input type="text" class="form-control" id="reference" name="reference" value="{{ $product->reference }}" placeholder="Tapez pour rechercher une référence existante ou ajoutez-en une nouvelle">
-                    <div class="autocomplete-suggestions" id="referenceSuggestions"></div>
-                </div>
-                <small class="text-muted">Tapez les premières lettres pour rechercher une référence existante ou créez-en une nouvelle.</small>
+                <label for="reference_id"><i class="fas fa-barcode"></i> Référence de l'article</label>
+                <select class="form-control" id="reference_id" name="reference_id" required>
+                    <option value="">Sélectionner une référence</option>
+                    @foreach(\App\Models\Reference::with('categorie')->get() as $reference)
+                        <option value="{{ $reference->id }}" 
+                                data-category="{{ $reference->categorie_id }}"
+                                {{ $product->reference_id == $reference->id ? 'selected' : '' }}>
+                            {{ $reference->reference }} - {{ $reference->categorie->name }}
+                        </option>
+                    @endforeach
+                </select>
+                <small class="text-muted">Sélectionnez une référence existante dans la liste.</small>
             </div>
             
         <div class="form-group">
@@ -185,114 +191,16 @@
 </div>
 
     <script>
-        // Fonctionnalité d'autocomplétion pour les références
         document.addEventListener('DOMContentLoaded', function() {
-            const referenceInput = document.getElementById('reference');
-            const suggestionsContainer = document.getElementById('referenceSuggestions');
-            let currentSuggestions = [];
-            let selectedIndex = -1;
+            const referenceSelect = document.getElementById('reference_id');
+            const categorySelect = document.getElementById('category_id');
 
-            // Fonction pour rechercher les références
-            async function searchReferences(query) {
-                if (query.length < 2) {
-                    hideSuggestions();
-                    return;
-                }
-
-                try {
-                    const response = await fetch(`/api/references/search?q=${encodeURIComponent(query)}`);
-                    const suggestions = await response.json();
-                    currentSuggestions = suggestions;
-                    showSuggestions(suggestions);
-                } catch (error) {
-                    console.error('Erreur lors de la recherche:', error);
-                    hideSuggestions();
-                }
-            }
-
-            // Fonction pour afficher les suggestions
-            function showSuggestions(suggestions) {
-                if (suggestions.length === 0) {
-                    hideSuggestions();
-                    return;
-                }
-
-                suggestionsContainer.innerHTML = '';
-                suggestions.forEach((suggestion, index) => {
-                    const div = document.createElement('div');
-                    div.className = 'autocomplete-suggestion';
-                    div.textContent = suggestion.label;
-                    div.addEventListener('click', () => {
-                        referenceInput.value = suggestion.value;
-                        hideSuggestions();
-                    });
-                    suggestionsContainer.appendChild(div);
-                });
-                suggestionsContainer.style.display = 'block';
-                selectedIndex = -1;
-            }
-
-            // Fonction pour masquer les suggestions
-            function hideSuggestions() {
-                suggestionsContainer.style.display = 'none';
-                selectedIndex = -1;
-            }
-
-            // Fonction pour sélectionner une suggestion
-            function selectSuggestion(index) {
-                const suggestions = suggestionsContainer.children;
-                if (suggestions.length === 0) return;
-
-                // Retirer la sélection précédente
-                for (let i = 0; i < suggestions.length; i++) {
-                    suggestions[i].classList.remove('selected');
-                }
-
-                // Ajouter la sélection actuelle
-                if (index >= 0 && index < suggestions.length) {
-                    suggestions[index].classList.add('selected');
-                }
-            }
-
-            // Événements sur le champ de référence
-            referenceInput.addEventListener('input', function() {
-                const query = this.value;
-                searchReferences(query);
-            });
-
-            referenceInput.addEventListener('keydown', function(e) {
-                const suggestions = suggestionsContainer.children;
-                
-                if (suggestions.length === 0) return;
-
-                switch(e.key) {
-                    case 'ArrowDown':
-                        e.preventDefault();
-                        selectedIndex = Math.min(selectedIndex + 1, suggestions.length - 1);
-                        selectSuggestion(selectedIndex);
-                        break;
-                    case 'ArrowUp':
-                        e.preventDefault();
-                        selectedIndex = Math.max(selectedIndex - 1, -1);
-                        selectSuggestion(selectedIndex);
-                        break;
-                    case 'Enter':
-                        e.preventDefault();
-                        if (selectedIndex >= 0 && selectedIndex < suggestions.length) {
-                            this.value = currentSuggestions[selectedIndex].value;
-                            hideSuggestions();
-                        }
-                        break;
-                    case 'Escape':
-                        hideSuggestions();
-                        break;
-                }
-            });
-
-            // Masquer les suggestions quand on clique ailleurs
-            document.addEventListener('click', function(e) {
-                if (!referenceInput.contains(e.target) && !suggestionsContainer.contains(e.target)) {
-                    hideSuggestions();
+            // Synchroniser la catégorie quand une référence est sélectionnée
+            referenceSelect.addEventListener('change', function() {
+                const selectedOption = this.options[this.selectedIndex];
+                if (selectedOption.value) {
+                    const categoryId = selectedOption.getAttribute('data-category');
+                    categorySelect.value = categoryId;
                 }
             });
 
@@ -300,20 +208,28 @@
             document.querySelector('form').addEventListener('submit', function(e) {
                 // Vérifier que tous les champs requis sont remplis
                 const name = document.getElementById('name').value.trim();
+                const reference = document.getElementById('reference_id').value;
                 const category = document.getElementById('category_id').value;
                 const quantity = document.getElementById('quantity').value;
                 const price = document.getElementById('price').value;
 
-                if (!name || !category || !quantity || !price) {
+                if (!name || !reference || !category || !quantity || !price) {
                     e.preventDefault();
                     alert('Veuillez remplir tous les champs obligatoires.');
                     return;
                 }
 
-                // Optionnel: valider le format du prix
+                // Valider le format du prix
                 if (isNaN(price) || parseFloat(price) <= 0) {
                     e.preventDefault();
                     alert('Veuillez entrer un prix valide.');
+                    return;
+                }
+
+                // Valider la quantité
+                if (isNaN(quantity) || parseInt(quantity) < 0) {
+                    e.preventDefault();
+                    alert('Veuillez entrer une quantité valide.');
                     return;
                 }
             });

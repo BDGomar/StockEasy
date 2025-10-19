@@ -4,6 +4,27 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Tableau de bord</title>
+    
+    <!-- Favicon -->
+    <link rel="icon" type="image/x-icon" href="{{ asset('favicon.ico') }}">
+    <link rel="icon" type="image/png" sizes="16x16" href="{{ asset('favicon-16x16.png') }}">
+    <link rel="icon" type="image/png" sizes="32x32" href="{{ asset('favicon-32x32.png') }}">
+    <link rel="icon" type="image/png" sizes="192x192" href="{{ asset('favicon-192x192.png') }}">
+    <link rel="apple-touch-icon" href="{{ asset('apple-touch-icon.png') }}">
+    <meta name="msapplication-TileImage" content="{{ asset('favicon-192x192.png') }}">
+    <meta name="msapplication-TileColor" content="#ff6b35">
+    
+    <!-- PWA Meta Tags -->
+    <link rel="manifest" href="{{ asset('manifest.json') }}">
+    <meta name="theme-color" content="#ff6b35">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="EasyStock">
+    <meta name="application-name" content="EasyStock">
+    <meta name="msapplication-TileColor" content="#ff6b35">
+    <meta name="msapplication-config" content="{{ asset('browserconfig.xml') }}">
+    
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
     <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css">
     <link rel="stylesheet" href="https://cdn.datatables.net/1.13.6/css/dataTables.bootstrap5.min.css">
@@ -219,8 +240,8 @@
         #invoices{
             background: #28a745;
         }
-        #reference{
-            background: #17a2b8;
+        #credits{
+            background: #dc3545;
         }
         .bg-light {
     background-color: white !important; /* Remplacez par la couleur désirée */
@@ -359,9 +380,9 @@
                         <i class="fa-solid fa-tags icon"></i>
                         <span>Catégorie</span>
                     </button>
-                    <button class="btn-square" onclick="loadContent('reference')" id="reference">
-                        <i class="fa-solid fa-barcode icon"></i>
-                        <span>Référence</span>
+                    <button class="btn-square" onclick="loadContent('credits')" id="credits">
+                        <i class="fa-solid fa-credit-card icon"></i>
+                        <span>Crédits</span>
                     </button>
                 </div>
             </div>
@@ -397,6 +418,9 @@
     <script src="https://cdn.jsdelivr.net/npm/@popperjs/core@2.5.4/dist/umd/popper.min.js"></script>
     <script src="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/js/bootstrap.min.js"></script>
 
+    <!-- PWA Script -->
+    <script src="{{ asset('js/pwa.js') }}"></script>
+    
     <script>
         // Le JavaScript est maintenant dans dashboard-common.js
         document.addEventListener('DOMContentLoaded', function() {

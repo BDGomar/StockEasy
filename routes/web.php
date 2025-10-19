@@ -62,6 +62,9 @@ Route::get('/exit-product', [ProductController::class, 'showExitForm'])->name('p
 // Route pour traiter le formulaire de retrait de produit
 Route::post('/products/decrement', [ProductController::class, 'decrement'])->name('products.decrement');
 
+// Route pour afficher la liste des débiteurs
+Route::get('/debtors', [ProductController::class, 'showDebtors'])->name('debtors.index');
+
 
 Route::get('products/{product}/edit', [ProductController::class, 'edit'])->name('products.edit');
 Route::put('products/{product}', [ProductController::class, 'update'])->name('products.update');

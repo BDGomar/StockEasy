@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Générateur d'icônes PWA EasyStock</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .icon-preview {
+            display: inline-block;
+            margin: 10px;
+            text-align: center;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            padding: 15px;
+            background: #fafafa;
+        }
+        .icon-preview img {
+            display: block;
+            margin: 0 auto 10px;
+        }
+        .icon-preview span {
+            font-size: 12px;
+            color: #666;
+        }
+        .generate-btn {
+            background: #ff6b35;
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            border-radius: 5px;
+            font-size: 16px;
+            cursor: pointer;
+            margin: 20px 0;
+        }
+        .generate-btn:hover {
+            background: #e55a2b;
+        }
+        canvas {
+            border: 1px solid #ddd;
+            margin: 10px;
+        }
+        .download-links {
+            margin-top: 20px;
+        }
+        .download-links a {
+            display: inline-block;
+            margin: 5px;
+            padding: 8px 15px;
+            background: #007bff;
+            color: white;
+            text-decoration: none;
+            border-radius: 5px;
+            font-size: 14px;
+        }
+        .download-links a:hover {
+            background: #0056b3;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🚀 Générateur d'icônes PWA EasyStock</h1>
+        <p>Cet outil génère des icônes PWA optimisées à partir du logo EasyStock.</p>
+        
+        <button class="generate-btn" onclick="generateIcons()">Générer les icônes PWA</button>
+        
+        <div id="iconPreviews"></div>
+        <div id="downloadLinks" class="download-links"></div>
+        
+        <h3>Instructions d'utilisation :</h3>
+        <ol>
+            <li>Cliquez sur "Générer les icônes PWA"</li>
+            <li>Téléchargez chaque icône dans le bon format</li>
+            <li>Remplacez les fichiers dans le dossier <code>public/</code></li>
+            <li>Redémarrez votre serveur Laravel</li>
+            <li>Videz le cache de votre navigateur</li>
+        </ol>
+    </div>
+
+    <script>
+        function generateIcons() {
+            const sizes = [
+                { size: 16, name: 'favicon-16x16.png' },
+                { size: 32, name: 'favicon-32x32.png' },
+                { size: 192, name: 'favicon-192x192.png' },
+                { size: 512, name: 'pwa-icon-512x512.png' },
+                { size: 180, name: 'apple-touch-icon.png' }
+            ];
+
+            const previewsContainer = document.getElementById('iconPreviews');
+            const downloadContainer = document.getElementById('downloadLinks');
+            
+            previewsContainer.innerHTML = '';
+            downloadContainer.innerHTML = '';
+
+            sizes.forEach(({ size, name }) => {
+                // Créer un canvas pour l'icône
+                const canvas = document.createElement('canvas');
+                canvas.width = size;
+                canvas.height = size;
+                const ctx = canvas.getContext('2d');
+
+                // Créer le logo EasyStock programmatiquement
+                drawEasyStockIcon(ctx, size);
+
+                // Afficher la prévisualisation
+                const preview = document.createElement('div');
+                preview.className = 'icon-preview';
+                preview.innerHTML = `
+                    <img src="${canvas.toDataURL()}" alt="${name}">
+                    <span>${name}<br>${size}x${size}px</span>
+                `;
+                previewsContainer.appendChild(preview);
+
+                // Créer le lien de téléchargement
+                const link = document.createElement('a');
+                link.href = canvas.toDataURL('image/png');
+                link.download = name;
+                link.textContent = `Télécharger ${name}`;
+                downloadContainer.appendChild(link);
+            });
+        }
+
+        function drawEasyStockIcon(ctx, size) {
+            const padding = size * 0.1; // 10% de padding
+            const drawSize = size - (padding * 2);
+            
+            // Fond orange EasyStock
+            ctx.fillStyle = '#ff6b35';
+            ctx.fillRect(padding, padding, drawSize, drawSize);
+            
+            // Arrondir les coins
+            ctx.globalCompositeOperation = 'destination-in';
+            ctx.beginPath();
+            ctx.roundRect(padding, padding, drawSize, drawSize, size * 0.1);
+            ctx.fill();
+            ctx.globalCompositeOperation = 'source-over';
+
+            // Dessiner la boîte (simplifiée)
+            const boxSize = drawSize * 0.4;
+            const boxX = padding + (drawSize - boxSize) / 2;
+            const boxY = padding + (drawSize - boxSize) / 2 - size * 0.05;
+            
+            // Boîte principale
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(boxX, boxY, boxSize, boxSize * 0.8);
+            
+            // Ruban adhésif sur la boîte
+            ctx.fillStyle = '#8B4513';
+            ctx.fillRect(boxX, boxY, boxSize, boxSize * 0.15);
+            ctx.fillRect(boxX, boxY + boxSize * 0.65, boxSize, boxSize * 0.15);
+            ctx.fillRect(boxX, boxY, boxSize * 0.15, boxSize * 0.8);
+
+            // Clipboard avec coche
+            const clipboardSize = boxSize * 0.6;
+            const clipboardX = boxX + boxSize * 0.2;
+            const clipboardY = boxY + boxSize * 0.3;
+            
+            // Contour du clipboard
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = size * 0.02;
+            ctx.strokeRect(clipboardX, clipboardY, clipboardSize, clipboardSize * 0.8);
+            
+            // Clip du clipboard
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(clipboardX + clipboardSize * 0.1, clipboardY - clipboardSize * 0.1, clipboardSize * 0.8, clipboardSize * 0.15);
+            
+            // Coche dans le clipboard
+            ctx.strokeStyle = '#ff6b35';
+            ctx.lineWidth = size * 0.03;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            const checkX = clipboardX + clipboardSize * 0.2;
+            const checkY = clipboardY + clipboardSize * 0.5;
+            ctx.moveTo(checkX, checkY);
+            ctx.lineTo(checkX + clipboardSize * 0.2, checkY + clipboardSize * 0.2);
+            ctx.lineTo(checkX + clipboardSize * 0.6, checkY - clipboardSize * 0.2);
+            ctx.stroke();
+        }
+
+        // Polyfill pour roundRect si nécessaire
+        if (!CanvasRenderingContext2D.prototype.roundRect) {
+            CanvasRenderingContext2D.prototype.roundRect = function(x, y, width, height, radius) {
+                this.beginPath();
+                this.moveTo(x + radius, y);
+                this.lineTo(x + width - radius, y);
+                this.quadraticCurveTo(x + width, y, x + width, y + radius);
+                this.lineTo(x + width, y + height - radius);
+                this.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
+                this.lineTo(x + radius, y + height);
+                this.quadraticCurveTo(x, y + height, x, y + height - radius);
+                this.lineTo(x, y + radius);
+                this.quadraticCurveTo(x, y, x + radius, y);
+                this.closePath();
+            };
+        }
+    </script>
+</body>
+</html>

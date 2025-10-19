@@ -391,7 +391,7 @@
                            </td>
                            <td>
                                <span style="font-family: monospace; font-weight: bold; color: #495057;">
-                                   {{ $product->reference ?? 'N/A' }}
+                                   {{ $product->reference_name ?? 'N/A' }}
                                </span>
                            </td>
                            <td>

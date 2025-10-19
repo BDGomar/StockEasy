@@ -332,27 +332,29 @@
 
         <!-- DataTables fournira sa propre barre de recherche -->
 
-        <!-- Messages de succès/erreur -->
-        @if(session('success'))
-            <div style="background-color: #d4edda; color: #155724; padding: 12px; border-radius: 4px; margin-bottom: 20px; border: 1px solid #c3e6cb;">
-                {{ session('success') }}
-            </div>
-        @endif
+        <!-- Messages de succès/erreur - seulement si chargé directement -->
+        @if(request()->is('categories*') && (session('success') || session('error') || (isset($errors) && $errors->any())))
+            @if(session('success'))
+                <div style="background-color: #d4edda; color: #155724; padding: 12px; border-radius: 4px; margin-bottom: 20px; border: 1px solid #c3e6cb;">
+                    {{ session('success') }}
+                </div>
+            @endif
 
-        @if(session('error'))
-            <div style="background-color: #f8d7da; color: #721c24; padding: 12px; border-radius: 4px; margin-bottom: 20px; border: 1px solid #f5c6cb;">
-                {{ session('error') }}
-            </div>
-        @endif
+            @if(session('error'))
+                <div style="background-color: #f8d7da; color: #721c24; padding: 12px; border-radius: 4px; margin-bottom: 20px; border: 1px solid #f5c6cb;">
+                    {{ session('error') }}
+                </div>
+            @endif
 
-        @if(isset($errors) && $errors->any())
-            <div style="background-color: #f8d7da; color: #721c24; padding: 12px; border-radius: 4px; margin-bottom: 20px; border: 1px solid #f5c6cb;">
-                <ul style="margin: 0; padding-left: 20px;">
-                    @foreach($errors->all() as $error)
-                        <li>{{ $error }}</li>
-                    @endforeach
-                </ul>
-            </div>
+            @if(isset($errors) && $errors->any())
+                <div style="background-color: #f8d7da; color: #721c24; padding: 12px; border-radius: 4px; margin-bottom: 20px; border: 1px solid #f5c6cb;">
+                    <ul style="margin: 0; padding-left: 20px;">
+                        @foreach($errors->all() as $error)
+                            <li>{{ $error }}</li>
+                        @endforeach
+                    </ul>
+                </div>
+            @endif
         @endif
         
         <!-- Formulaire d'ajout de catégorie (caché par défaut) -->

@@ -4,9 +4,11 @@ namespace App\Http\Controllers;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Request;
 use App\Models\Product;
+use App\Models\Reference;
 use App\Models\History; // Importer le modèle History
 use Carbon\Carbon;
 use App\Models\Invoice;
+use App\Models\InvoiceProduct;
 use App\Models\Client;
 use App\Models\Fournisseur;
 use App\Models\FournisseurProduct;
@@ -19,9 +21,16 @@ class ProductController extends Controller
         $search = $request->input('search');
 
         if ($search) {
-            $products = Product::with('category')->where('name', 'like', "%{$search}%")->get();
+            $products = Product::with('category')
+                ->leftJoin('product_references', 'products.reference_id', '=', 'product_references.id')
+                ->where('products.name', 'like', "%{$search}%")
+                ->select('products.*', 'product_references.reference as reference_name')
+                ->get();
         } else {
-            $products = Product::with('category')->get();
+            $products = Product::with('category')
+                ->leftJoin('product_references', 'products.reference_id', '=', 'product_references.id')
+                ->select('products.*', 'product_references.reference as reference_name')
+                ->get();
         }
 
         return view('products.index', compact('products'));
@@ -36,10 +45,11 @@ class ProductController extends Controller
     {
         $request->validate([
             'name' => 'required|string|max:255',
-            'reference' => 'nullable|string|max:255',
+            'reference_id' => 'required|exists:product_references,id',
             'category_id' => 'required|exists:categories,id',
             'quantity' => 'required|integer',
             'price' => 'required|numeric',
+            'fournisseur' => 'nullable|string|max:80',
         ]);
 
         $product = Product::where('name', $request->name)->where('category_id', $request->category_id)->first();
@@ -47,7 +57,14 @@ class ProductController extends Controller
             $product->quantity += $request->quantity;
             $product->save();
         } else {
-            Product::create($request->all());
+            Product::create([
+                'name' => $request->name,
+                'reference_id' => $request->reference_id,
+                'category_id' => $request->category_id,
+                'quantity' => $request->quantity,
+                'price' => $request->price,
+                'fournisseur' => $request->fournisseur,
+            ]);
             $product = Product::where('name', $request->name)->where('category_id', $request->category_id)->first(); // Rechercher le produit nouvellement créé
         }
 
@@ -65,7 +82,7 @@ class ProductController extends Controller
 
     public function showExitForm()
     {
-        $products = Product::all(); // Récupère tous les produits
+        $products = Product::with(['category', 'reference'])->get(); // Récupère tous les produits avec leurs relations
         return view('products.exit', compact('products'));
     }
 
@@ -74,54 +91,119 @@ class ProductController extends Controller
 public function decrement(Request $request)
 {
     $request->validate([
-        'name' => 'required|string|max:255',
-        'quantity' => 'required|integer|min:1',
         'client' => 'required|string|max:255',
-        'phone' => 'nullable|string|max:20' // Ajouté ici pour valider le téléphone, si fourni
+        'phone' => 'nullable|string|max:20',
+        'amount_paid' => 'required|numeric|min:0',
+        'remaining_amount' => 'required|numeric|min:0',
+        'products' => 'required|array|min:1',
+        'products.*.name' => 'required|string|max:255',
+        'products.*.quantity' => 'required|integer|min:1',
+        'products.*.sale_price' => 'required|numeric|min:0',
     ]);
 
-    $product = Product::where('name', $request->name)->first();
+    $errors = [];
+    $productsData = [];
+    $totalInvoice = 0;
 
-    if ($product) {
-        if ($product->quantity >= $request->quantity) {
-            $product->quantity -= $request->quantity;
-            $product->save();
-
-            // Enregistrer l'historique de sortie avec product_name
-            History::create([
-                'product_name' => $product->name,
-                'type' => 'sortie',
-                'quantity' => $request->quantity,
-                'user_name' => Auth::user()->name, // Enregistrer le nom de l'utilisateur connecté
-            ]);
-
-            // Créer ou récupérer le client
-            $client = Client::firstOrCreate(
-                ['name' => $request->client],
-                ['phone' => $request->phone]
-            );
-
-            // Créer une facture
-            $total = $product->price * $request->quantity;
-            $invoice = Invoice::create([
-                'product_name' => $product->name,
-                'quantity' => $request->quantity,
-                'price' => $product->price,
-                'total' => $total,
-                'client' => $request->client,
-            ]);
-
-            // Rediriger vers la page de la facture
-            return redirect()->route('invoices.show', $invoice->id)
-                ->with('success', 'La sortie a été enregistrée avec succès et la facture a été créée.');
-            } else {
-                // Gérer l'erreur : quantité insuffisante
-                return back()->withErrors(['quantity' => 'Quantité insuffisante en stock.']);
-            }
-        } else {
-            // Gérer l'erreur : produit non trouvé
-            return back()->withErrors(['name' => 'Produit non trouvé.']);
+    // Vérifier chaque produit
+    foreach ($request->products as $index => $productData) {
+        $product = Product::with(['category', 'reference'])->where('name', $productData['name'])->first();
+        
+        if (!$product) {
+            $errors["products.{$index}.name"] = "Produit '{$productData['name']}' non trouvé.";
+            continue;
         }
+
+        if ($product->quantity < $productData['quantity']) {
+            $errors["products.{$index}.quantity"] = "Quantité insuffisante en stock pour '{$product->name}'. Stock disponible: {$product->quantity}";
+            continue;
+        }
+
+        // Calculer le total pour ce produit
+        $productTotal = $productData['quantity'] * $productData['sale_price'];
+        $totalInvoice += $productTotal;
+
+        $productsData[] = [
+            'product' => $product,
+            'quantity' => $productData['quantity'],
+            'sale_price' => $productData['sale_price'],
+            'total' => $productTotal
+        ];
+    }
+
+    // S'il y a des erreurs, retourner avec les erreurs
+    if (!empty($errors)) {
+        return back()->withErrors($errors);
+    }
+
+    // Créer ou récupérer le client
+    $client = Client::firstOrCreate(
+        ['name' => $request->client],
+        ['phone' => $request->phone]
+    );
+
+    // Traiter chaque produit
+    foreach ($productsData as $productData) {
+        $product = $productData['product'];
+        
+        // Décrémenter la quantité
+        $product->quantity -= $productData['quantity'];
+        $product->save();
+
+        // Enregistrer l'historique de sortie
+        History::create([
+            'product_name' => $product->name,
+            'type' => 'sortie',
+            'quantity' => $productData['quantity'],
+            'user_name' => Auth::user()->name,
+        ]);
+    }
+
+    // Calculer le bénéfice total
+    $totalBenefit = 0;
+    foreach ($productsData as $productData) {
+        $benefitPerProduct = ($productData['sale_price'] - $productData['product']->price) * $productData['quantity'];
+        $totalBenefit += $benefitPerProduct;
+    }
+
+    // Déterminer le statut de paiement
+    $amountPaid = $request->amount_paid;
+    $remainingAmount = $request->remaining_amount;
+    $paymentStatus = 'unpaid';
+    
+    if ($remainingAmount <= 0) {
+        $paymentStatus = 'paid';
+    } elseif ($amountPaid > 0) {
+        $paymentStatus = 'partial';
+    }
+
+    // Créer une facture
+    $invoice = Invoice::create([
+        'client' => $request->client,
+        'phone' => $request->phone,
+        'total' => $totalInvoice,
+        'benefit' => $totalBenefit,
+        'amount_paid' => $amountPaid,
+        'remaining_amount' => $remainingAmount,
+        'payment_status' => $paymentStatus,
+    ]);
+
+    // Créer les enregistrements invoice_products pour chaque produit
+    foreach ($productsData as $productData) {
+        InvoiceProduct::create([
+            'invoice_id' => $invoice->id,
+            'product_id' => $productData['product']->id,
+            'product_name' => $productData['product']->name,
+            'quantity' => $productData['quantity'],
+            'purchase_price' => $productData['product']->price, // Prix d'achat
+            'sale_price' => $productData['sale_price'], // Prix de vente
+            'total' => $productData['total'],
+        ]);
+    }
+
+    // Rediriger vers la page de la facture
+    return redirect()->route('invoices.show', $invoice->id)
+        ->with('success', 'La vente a été enregistrée avec succès et la facture a été créée.');
 }
 
 
@@ -143,7 +225,7 @@ public function decrement(Request $request)
 
     public function edit($id)
     {
-        $product = Product::find($id);
+        $product = Product::with(['category', 'reference'])->find($id);
 
         if ($product) {
             return view('products.edit', compact('product'));
@@ -156,7 +238,7 @@ public function decrement(Request $request)
     {
         $request->validate([
             'name' => 'required|string|max:255',
-            'reference' => 'nullable|string|max:255',
+            'reference_id' => 'required|exists:product_references,id',
             'category_id' => 'required|exists:categories,id',
             'quantity' => 'required|integer',
             'price' => 'required|numeric',
@@ -166,7 +248,7 @@ public function decrement(Request $request)
 
         if ($product) {
             $product->name = $request->name;
-            $product->reference = $request->reference;
+            $product->reference_id = $request->reference_id;
             $product->category_id = $request->category_id;
             $product->quantity = $request->quantity;
             $product->price = $request->price;
@@ -190,7 +272,12 @@ public function decrement(Request $request)
     {
         $searchTerm = $request->input('search');
 
-        $products = Product::where('name', 'like', "%{$searchTerm}%")->get();
+        $products = Product::with(['category', 'reference'])
+            ->where('name', 'like', "%{$searchTerm}%")
+            ->orWhereHas('reference', function($query) use ($searchTerm) {
+                $query->where('reference', 'like', "%{$searchTerm}%");
+            })
+            ->get();
 
         return view('products.index', compact('products'));
     }
@@ -253,8 +340,52 @@ public function decrement(Request $request)
 
     public function showProductExitForm()
 {
-    $products = Product::all(); // Récupère tous les produits
+    $products = Product::with(['category', 'reference'])->get(); // Récupère tous les produits avec leurs relations
     return view('products.exit', compact('products'));
 }
+
+    // Afficher la liste des débiteurs
+    public function showDebtors()
+    {
+        $debtors = Invoice::withRemainingAmount()
+            ->with('invoiceProducts')
+            ->orderBy('remaining_amount', 'desc')
+            ->get()
+            ->groupBy('client');
+        
+        return view('invoices.debtors', compact('debtors'));
+    }
+
+    // Rechercher un client par numéro de téléphone (API)
+    public function searchClientByPhone(Request $request)
+    {
+        $phone = $request->input('phone');
+        
+        if (!$phone) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Numéro de téléphone requis'
+            ], 400);
+        }
+        
+        // Rechercher le client par numéro de téléphone
+        $client = Client::where('phone', $phone)->first();
+        
+        if ($client) {
+            return response()->json([
+                'success' => true,
+                'client' => [
+                    'id' => $client->id,
+                    'name' => $client->name,
+                    'phone' => $client->phone
+                ]
+            ]);
+        } else {
+            return response()->json([
+                'success' => false,
+                'message' => 'Client non trouvé'
+            ]);
+        }
+    }
 
 }
