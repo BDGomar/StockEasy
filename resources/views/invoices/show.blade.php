@@ -8,8 +8,16 @@
             margin: 10mm;
         }
         
+        /* Masquer l'en-tête et pied de page du navigateur */
+        @page {
+            margin-top: 0;
+            margin-bottom: 0;
+        }
+        
         body {
             font-family: 'Courier New', Courier, monospace;
+            margin: 0;
+            padding: 0;
         }
 
         .container {
@@ -27,8 +35,24 @@
             display: none;
         }
         .no-print {
-        display: none !important;
-    }
+            display: none !important;
+        }
+        
+        /* Masquer les éléments du navigateur */
+        html, body {
+            margin: 0 !important;
+            padding: 0 !important;
+        }
+        
+        /* Forcer l'impression sans en-tête */
+        @page {
+            @top-center { content: ""; }
+            @bottom-center { content: ""; }
+            @top-left { content: ""; }
+            @top-right { content: ""; }
+            @bottom-left { content: ""; }
+            @bottom-right { content: ""; }
+        }
     }
 
     body {
@@ -252,6 +276,11 @@
         
         <hr>
         <p><strong>Date:</strong> {{ $invoice->created_at->format('d/m/Y H:i:s') }}</p>
+        
+        <!-- Phrase d'arrêt de facture -->
+        <div style="margin-top: 20px; text-align: center; font-size: 1.1em; font-weight: bold;">
+            <p>Arrêtée la présente facture à la somme de: <span style="color: #007bff;">{{ numberToWords($invoice->total) }} francs CFA</span></p>
+        </div>
     </div>
 
     <button onclick="window.print()" class="btn-primary no-print">Imprimer cette Facture</button>
