@@ -1,386 +1,97 @@
-<!DOCTYPE html>
-<html lang="fr">
-<head>
-    <meta charset="UTF-8">
-    <title>Gestion des Produits</title>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/twitter-bootstrap/5.2.0/css/bootstrap.min.css">
-    <style>
-        body {
-            font-family: Arial, sans-serif;
-            background-color: #f4f4f4;
-            margin: 0;
-            padding: 0;
-        }
-        #buton {
-            margin-top: 50px;
-            height: 50px;
-            width: 100px;
-            border-radius: 10px;
-            background-color: rgb(13, 100, 231);
-            font-weight: bold;
-            font-size: 20px;
-            color: #fff;
-        }
-        .btn-danger{
-            margin: 0;
-            padding: 5px 10px;
-            border: none;
-            border-radius: 5px;
-            color: white;
-            background-color: #dc3545;
-            font-size: 12px;
-            cursor: pointer;
-            text-decoration: none;
-            display: inline-block;
-            transition: background-color 0.3s, transform 0.2s;
-        }
-        
-        .btn-danger:hover {
-            background-color: #c82333;
-            transform: scale(1.05);
-        }
-        
-        .btn-danger i {
-            color: #000000 !important; /* Icône en noir pour le bouton rouge */
-        }
-        
-        /* Styles pour les boutons d'export */
-        .export-buttons {
-            margin-bottom: 20px;
-            text-align: right;
-        }
-        
-        .btn-export {
-            background-color: #28a745;
-            color: #ffffff;
-            border: 1px solid #28a745;
-            padding: 8px 12px;
-            font-size: 12px;
-            border-radius: 4px;
-            margin: 5px;
-            text-decoration: none;
-            display: inline-block;
-            cursor: pointer;
-            transition: background-color 0.3s;
-        }
-        
-        .btn-export:hover {
-            background-color: #218838;
-            color: #ffffff;
-            border-color: #1e7e34;
-        }
-        
-        .btn-export i {
-            color: #ffffff;
-            margin-right: 5px;
-        }
-        
-        /* Style spécifique pour le bouton PDF */
-        .btn-export.pdf {
-            background-color: #dc3545;
-            border-color: #dc3545;
-        }
-        
-        .btn-export.pdf:hover {
-            background-color: #c82333;
-            border-color: #bd2130;
-        }
-        
-        /* Style spécifique pour le bouton Imprimer */
-        .btn-export.print {
-            background-color: #17a2b8;
-            border-color: #17a2b8;
-        }
-        
-        .btn-export.print:hover {
-            background-color: #138496;
-            border-color: #117a8b;
-        }
-        
-        /* Styles pour l'en-tête du tableau */
-        .products-table thead {
-            background: linear-gradient(135deg, #1976d2 0%, #1565c0 100%) !important;
-            color: white !important;
-        }
-        
-        .products-table thead th {
-            background: transparent !important;
-            color: white !important;
-            border-bottom: 2px solid rgba(255, 255, 255, 0.2) !important;
-            padding: 20px 15px !important;
-            text-align: left !important;
-            font-weight: 600 !important;
-            font-size: 14px !important;
-            text-transform: uppercase !important;
-            letter-spacing: 0.5px !important;
-        }
-        
-        .products-table thead th i {
-            color: white !important;
-            margin-right: 8px !important;
-            opacity: 0.8 !important;
-        }
-        
-        /* Styles pour les contrôles du tableau */
-        .table-controls {
-            margin-bottom: 20px;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-        }
-        
-        .search-box {
-            padding: 8px 12px;
-            border: 1px solid #ddd;
-            border-radius: 4px;
-            font-size: 14px;
-            width: 300px;
-        }
-        
-        .search-box:focus {
-            border-color: #007bff;
-            outline: none;
-            box-shadow: 0 0 0 2px rgba(0, 123, 255, 0.25);
-        }
-        .container1 {
-            width: 90%;
-            max-width: 1200px;
-            margin: 10px auto;
-            margin-top: 30px;
-            padding: 30px;
-            background-color: white;
-            border-radius: 8px;
-            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
-        }
-        .container {
-            width: 90%;
-            max-width: 1200px;
-            margin: 20px auto;
-            padding: 20px;
-            background-color: #f5f5f5;
-            border-radius: 8px;
-            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
-        }
-        h1 {
-            margin-bottom: 20px;
-            font-size: 1.8em;
-            color: #333;
-            text-align: center;
-        }
-        /* Styles pour le tableau professionnel bleu/blanc */
-        .table-container {
-            background: white;
-            border-radius: 12px;
-            box-shadow: 0 4px 12px rgba(0, 123, 255, 0.15);
-            overflow: hidden;
-            margin-bottom: 20px;
-            border: 2px solid #e3f2fd;
-        }
+{{-- Fragment partiel sans layout/section --}}
+<style>
+/* Style "Visual Basic" / Windows classique */
+.vb-window { background:#c0c0c0; padding:12px; border:2px solid #fff; border-right-color:#404040; border-bottom-color:#404040; }
+.vb-titlebar { background: linear-gradient(#000080, #0000a0); color:#fff; padding:6px 10px; font-weight:bold; margin:-12px -12px 12px -12px; border-bottom:2px solid #000; font-family: "MS Sans Serif", Tahoma, Arial, sans-serif; }
+.vb-panel { background:#e0e0e0; padding:10px; border:2px solid #808080; border-top-color:#fff; border-left-color:#fff; margin-bottom:12px; }
+.vb-field { margin-bottom:10px; }
+.vb-field-row { display:flex; gap:12px; margin-bottom:10px; }
+.vb-field-row .vb-field { flex:1; margin-bottom:0; }
+.vb-label { display:block; margin-bottom:4px; font-family: "MS Sans Serif", Tahoma, Arial, sans-serif; font-size:12px; }
+.vb-input { width:100%; padding:6px 8px; border:2px solid #fff; border-right-color:#404040; border-bottom-color:#404040; background:#fff; font-family: Tahoma, Arial, sans-serif; }
+.vb-actions a, .vb-actions button { font-family: "MS Sans Serif", Tahoma, Arial, sans-serif; font-size:12px; color:#000; background:#c0c0c0; border:2px solid #fff; border-right-color:#404040; border-bottom-color:#404040; padding:4px 10px; text-decoration:none; display:inline-block; }
+.vb-actions a:hover, .vb-actions button:hover { filter:brightness(0.95); }
+.vb-errors { background:#ffe6e6; color:#6b0000; border:1px solid #a00000; padding:8px; margin-bottom:10px; }
+.vb-help { color:#404040; font-size:11px; margin-top:2px; }
 
-        .products-table {
-            width: 100%;
-            border-collapse: collapse;
-            font-size: 14px;
-        }
+/* Garder les classes existantes pour le JS */
+.btn-primary { font-family: "MS Sans Serif", Tahoma, Arial, sans-serif; font-size:12px; color:#000; background:#c0c0c0; border:2px solid #fff; border-right-color:#404040; border-bottom-color:#404040; padding:4px 10px; }
+.btn-danger { font-family: "MS Sans Serif", Tahoma, Arial, sans-serif; font-size:12px; color:#000; background:#c0c0c0; border:2px solid #fff; border-right-color:#404040; border-bottom-color:#404040; padding:4px 10px; }
+.btn-warning { font-family: "MS Sans Serif", Tahoma, Arial, sans-serif; font-size:12px; color:#000; background:#c0c0c0; border:2px solid #fff; border-right-color:#404040; border-bottom-color:#404040; padding:4px 10px; }
+.btn-export { font-family: "MS Sans Serif", Tahoma, Arial, sans-serif; font-size:12px; color:#000; background:#c0c0c0; border:2px solid #fff; border-right-color:#404040; border-bottom-color:#404040; padding:4px 10px; }
+.search-box { font-family: Tahoma, Arial, sans-serif; font-size:12px; padding:6px 8px; border:2px solid #fff; border-right-color:#404040; border-bottom-color:#404040; background:#fff; }
+.alert-success { background:#e6ffe6; border:1px solid #4caf50; padding:8px; margin-bottom:12px; font-family: "MS Sans Serif", Tahoma, Arial, sans-serif; font-size:12px; }
 
-        .products-table thead {
-            background: linear-gradient(135deg, #1976d2 0%, #1565c0 100%);
-            color: white;
-        }
+/* Tableau Visual Basic */
+.vb-table-container { background:#fff; border:2px solid #808080; border-top-color:#fff; border-left-color:#fff; margin-bottom:12px; }
+.vb-table { width:100%; border-collapse:collapse; font-family: Tahoma, Arial, sans-serif; font-size:12px; }
+.vb-table thead { background:#000080; color:#fff; }
+.vb-table th { padding:8px 12px; text-align:left; font-family: "MS Sans Serif", Tahoma, Arial, sans-serif; font-size:12px; font-weight:bold; border:1px solid #404040; }
+.vb-table td { padding:6px 12px; border:1px solid #808080; font-family: Tahoma, Arial, sans-serif; font-size:12px; }
+.vb-table tbody tr:nth-child(even) { background:#f0f0f0; }
+.vb-table tbody tr:hover { background:#e6f3ff; }
+.vb-table .low-stock { background:#ffe6e6; color:#6b0000; }
 
-        .products-table th {
-            padding: 20px 15px;
-            text-align: left;
-            font-weight: 600;
-            font-size: 14px;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-            border-bottom: 2px solid rgba(255, 255, 255, 0.2);
-        }
+/* Contrôles */
+.table-controls { display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; }
+.export-buttons { display:flex; gap:8px; }
+</style>
+<div class="vb-window">
+    <div class="vb-titlebar">Gestion des Produits</div>
 
-        .products-table th i {
-            margin-right: 8px;
-            opacity: 0.8;
-        }
-
-        .products-table tbody tr {
-            border-bottom: 1px solid #e9ecef;
-            transition: all 0.3s ease;
-        }
-
-        .products-table tbody tr:hover {
-            background-color: #e3f2fd;
-            transform: scale(1.01);
-            box-shadow: 0 2px 8px rgba(25, 118, 210, 0.2);
-        }
-
-        .products-table td {
-            padding: 18px 15px;
-            vertical-align: middle;
-        }
-
-        /* Styles pour les lignes en rupture de stock */
-        .products-table .low-stock {
-            background-color: #ffebee;
-            color: #c62828;
-        }
-
-        .products-table .low-stock:hover {
-            background-color: #ffcdd2;
-        }
-
-        /* Styles pour les catégories */
-        .category-name {
-            font-weight: bold;
-            padding: 4px 8px;
-            border-radius: 4px;
-            font-size: 12px;
-        }
-        .btn-primary {
-            padding: 10px 15px;
-            border: none;
-            border-radius: 4px;
-            color: white;
-            background-color: #007bff;
-            text-decoration: none;
-            cursor: pointer;
-            font-size: 14px;
-            display: inline-block;
-            margin: 5px 0;
-        }
-        .btn-primary:hover {
-            background-color: #0056b3;
-        }
-        .alert-success {
-            color: #155724;
-            background-color: #d4edda;
-            border-color: #c3e6cb;
-            padding: 10px;
-            border-radius: 4px;
-            margin-bottom: 20px;
-        }
-        form {
-            margin-bottom: 20px;
-        }
-        form select {
-            padding: 8px;
-            border-radius: 4px;
-            border: 1px solid #ddd;
-            margin-right: 10px;
-            display: inline-block;
-        }
-        form button {
-            padding: 8px 12px;
-            border: none;
-            border-radius: 4px;
-            color: white;
-            background-color: #007bff;
-            cursor: pointer;
-            font-size: 14px;
-            display: inline-block;
-        }
-        form button:hover {
-            background-color: #0056b3;
-        }
-        .btn-warning {
-            padding: 5px 10px;
-            border: none;
-            border-radius: 5px;
-            color: white;
-            background-color: #ffc107; /* Couleur jaune pour le bouton Modifier */
-            font-size: 12px;
-            cursor: pointer;
-            text-decoration: none;
-            display: inline-block;
-            transition: background-color 0.3s, transform 0.2s; /* Ajout de transitions */
-            margin: 0;
-        }
-        
-        .btn-warning i {
-            color: #000000 !important; /* Icône en noir */
-        }
-
-        .btn-warning:hover {
-            background-color: #e0a800; /* Couleur jaune foncé au survol */
-            transform: scale(1.05); /* Légère augmentation de la taille au survol */
-        }
-
-        .btn-warning:active {
-            background-color: #c5b163; /* Couleur jaune encore plus foncée lorsque le bouton est enfoncé */
-            transform: scale(0.98); /* Réduction de la taille lorsque le bouton est cliqué */
-        }
-#fact{
-    margin-left: 400px;
-    width: 300px;
-    font-size: 22px;
-}
-.low-stock {
-        background-color: #e19ba1; /* Couleur de fond rouge clair */
-        color: #0a0101; /* Couleur du texte rouge foncé */
-    }
-    </style>
-</head>
-<body>
-    <div class="container1">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
-            <h1 style="margin: 0;">Gestion des Produits</h1>
-            <div style="display: flex; gap: 10px; align-items: center;">
-                <button onclick="loadContent('entry')" class="btn-primary" style="margin: 0;">
+    <div class="vb-panel">
+        <div class="vb-field-row">
+            <div class="vb-field">
+                <button onclick="loadContent('entry')" class="btn-primary">
                     <i class="fas fa-plus"></i> Ajouter un produit
                 </button>
             </div>
-        </div>
-
-        <!-- Contrôles du tableau -->
-        <div class="table-controls">
-            <div>
-                <input type="text" id="searchInput" class="search-box" placeholder="Rechercher un produit...">
+            <div class="vb-field">
+                <button onclick="openTransferModal()" class="btn-primary">
+                    <i class="fas fa-exchange-alt"></i> Transfert de stock
+                </button>
             </div>
-            <div class="export-buttons">
-       @if(Auth::user()->role === 'Admin')
-                    <button onclick="window.location.href='{{ route('invoices.index') }}'" class="btn btn-success" id="fact">Voir les Factures</button>
-       @endif
+            <div class="vb-field">
                 <button class="btn-export print" onclick="window.printTable()">
                     <i class="fas fa-print"></i> Imprimer
                 </button>
-                <button class="btn-export pdf" onclick="window.exportToPDF()">
-                    <i class="fas fa-file-pdf"></i> Exporter PDF
-                </button>
             </div>
         </div>
+    </div>
 
 
-       @if (session('success'))
-           <div class="alert-success">
-               {{ session('success') }}
-           </div>
-       @endif
-       <!-- Tableau des produits -->
-       <div class="table-container">
-           <table class="products-table table table-striped" id="productsTable">
+    @if (session('success'))
+        <div class="alert-success">
+            {{ session('success') }}
+        </div>
+    @endif
+
+    <!-- Tableau des produits -->
+    <div class="vb-table-container">
+        <table class="vb-table" id="productsTable">
                <thead>
                    <tr>
+                        <th style="width: 15%;">
+                           <i class="fas fa-barcode"></i> Désignation
+                       </th>
                        <th style="width: 20%;">
-                           <i class="fas fa-box"></i> Nom du produit
+                           <i class="fas fa-box"></i> Référence 
                        </th>
-                       <th style="width: 15%;">
-                           <i class="fas fa-barcode"></i> Référence
-                       </th>
-                       <th style="width: 15%;">
-                           <i class="fas fa-tag"></i> Catégorie
-                       </th>
+                       
                        <th style="width: 12%;">
                            <i class="fas fa-layer-group"></i> Quantité
                        </th>
                        <th style="width: 12%;">
-                           <i class="fas fa-dollar-sign"></i> Prix
+                           <i class="fas fa-dollar-sign"></i> Pr.Unit
                        </th>
-                       @if(Auth::user()->role === 'Admin' || Auth::user()->role === 'Gestionnaire de Stock')
+                       <th style="width: 12%;">
+                           <i class="fas fa-dollar-sign"></i> Pr.Total
+                       </th>
+                       {{-- @if(Auth::user()->role === 'Admin' || Auth::user()->role === 'Gestionnaire de Stock')
                        <th style="width: 26%;">
                            <i class="fas fa-cogs"></i> Actions
                        </th>
-                       @endif
+                       @endif --}}
                    </tr>
                </thead>
                <tbody>
@@ -390,19 +101,11 @@
                                <strong>{{ $product->name }}</strong>
                            </td>
                            <td>
-                               <span style="font-family: monospace; font-weight: bold; color: #495057;">
+                               <span style="font-family: 'Courier New', monospace; font-weight: bold; color: #495057; font-size: 13px;" title="Debug: {{ $product->reference_name ?? 'NULL' }}">
                                    {{ $product->reference_name ?? 'N/A' }}
                                </span>
                            </td>
-                           <td>
-                               @if($product->category)
-                                   <span class="category-name" style="color: {{ $product->category->color }}; background-color: {{ $product->category->color }}20;">
-                                       {{ $product->category->name }}
-                                   </span>
-                               @else
-                                   <span style="color: #6c757d; font-style: italic;">Aucune catégorie</span>
-                               @endif
-                           </td>
+                        
                            <td>
                                <span style="font-weight: bold; color: {{ $product->quantity <= 20 ? '#d32f2f' : '#1976d2' }};">
                                    {{ $product->quantity }}
@@ -411,10 +114,15 @@
                                    <i class="fas fa-exclamation-triangle" style="color: #d32f2f; margin-left: 5px;" title="Stock faible"></i>
                                @endif
                            </td>
+                           
                            <td>
                                <strong>{{ number_format($product->price, 0) }} F CFA</strong>
                            </td>
-                           @if(Auth::user()->role === 'Admin' || Auth::user()->role === 'Gestionnaire de Stock')
+                           <td>
+                               <strong>{{ number_format($product->price * $product->quantity, 0) }} CFA</strong>
+
+                           </td>
+                           {{-- @if(Auth::user()->role === 'Admin' || Auth::user()->role === 'Gestionnaire de Stock')
                            <td>
                                <div style="display: flex; gap: 8px; align-items: center; flex-wrap: nowrap;">
                                    <a href="{{ route('products.edit', $product->id) }}" 
@@ -434,11 +142,11 @@
                                    </form>
                                </div>
                            </td>
-                           @endif
+                           @endif --}}
                        </tr>
                    @empty
                        <tr>
-                           <td colspan="{{ Auth::user()->role === 'Admin' || Auth::user()->role === 'Gestionnaire de Stock' ? '6' : '5' }}" class="text-center">
+                           <td colspan="5" class="text-center">
                                Aucun produit trouvé
                            </td>
                        </tr>
@@ -446,7 +154,6 @@
                </tbody>
            </table>
        </div>
-       <button class="btn-primary" onclick="goBack()" id="buton">Retour</button>
 
     </div>
 
@@ -477,25 +184,17 @@
             });
         }
 
-        // Fonction d'impression
+        // Fonction d'impression avec style Visual Basic
         function printTable() {
             // Créer une version imprimable
             const printWindow = window.open('', '_blank');
-            const table = document.querySelector('.products-table');
+            const table = document.querySelector('.vb-table');
             if (!table) {
                 alert('Aucun tableau à imprimer trouvé');
                 return;
             }
             
             const tableClone = table.cloneNode(true);
-            
-            // Supprimer les boutons d'action pour l'impression
-            const actionCells = tableClone.querySelectorAll('td:last-child');
-            actionCells.forEach(cell => {
-                if (cell.querySelector('.btn-warning, .btn-danger')) {
-                    cell.innerHTML = '-';
-                }
-            });
 
             printWindow.document.write(`
                 <!DOCTYPE html>
@@ -504,58 +203,83 @@
                     <title>Liste des Produits</title>
                     <style>
                         body { 
-                            font-family: Arial, sans-serif; 
-                            margin: 20px; 
-                            color: #333;
+                            font-family: "MS Sans Serif", Tahoma, Arial, sans-serif; 
+                            margin: 10px; 
+                            color: #000;
+                            font-size: 10px;
+                            background: #c0c0c0;
                         }
                         h1 { 
                             text-align: center; 
-                            color: #1976d2; 
-                            margin-bottom: 30px;
+                            color: #fff; 
+                            background: #000080;
+                            margin: -10px -10px 15px -10px;
+                            padding: 8px;
+                            font-size: 14px;
+                            font-weight: bold;
                         }
                         table { 
                             width: 100%; 
                             border-collapse: collapse; 
-                            margin-top: 20px; 
-                            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+                            margin-top: 10px; 
+                            background: #fff;
+                            border: 2px solid #808080;
+                            border-top-color: #fff;
+                            border-left-color: #fff;
+                            font-size: 10px;
                         }
                         th, td { 
-                            border: 1px solid #ddd; 
-                            padding: 12px; 
+                            border: 1px solid #808080; 
+                            padding: 4px 6px; 
                             text-align: left; 
+                            font-size: 10px;
+                            font-family: Tahoma, Arial, sans-serif;
                         }
                         th { 
-                            background-color: #1976d2; 
+                            background-color: #000080; 
                             color: white; 
                             font-weight: bold; 
-                            text-transform: uppercase;
-                            letter-spacing: 0.5px;
+                            font-family: "MS Sans Serif", Tahoma, Arial, sans-serif;
+                            font-size: 10px;
                         }
                         tr:nth-child(even) { 
-                            background-color: #f9f9f9; 
-                        }
-                        tr:hover { 
-                            background-color: #e3f2fd; 
+                            background-color: #f0f0f0; 
                         }
                         .low-stock { 
-                            background-color: #ffebee !important; 
-                            color: #c62828 !important; 
-                        }
-                        .category-name { 
-                            font-weight: bold; 
-                            padding: 4px 8px; 
-                            border-radius: 4px; 
-                            font-size: 12px; 
+                            background-color: #ffe6e6 !important; 
+                            color: #6b0000 !important; 
                         }
                         .print-info {
                             text-align: center;
-                            margin-bottom: 20px;
-                            color: #666;
-                            font-size: 14px;
+                            margin-bottom: 10px;
+                            color: #404040;
+                            font-size: 9px;
+                            font-family: "MS Sans Serif", Tahoma, Arial, sans-serif;
                         }
                         @media print {
-                            body { margin: 0; }
-                            .print-info { display: none; }
+                            body { 
+                                margin: 0; 
+                                font-size: 9px;
+                                background: white;
+                            }
+                            h1 { 
+                                font-size: 12px; 
+                                margin-bottom: 10px;
+                            }
+                            table { 
+                                font-size: 9px;
+                                margin-top: 8px;
+                            }
+                            th, td { 
+                                padding: 3px 4px; 
+                                font-size: 9px;
+                            }
+                            th { 
+                                font-size: 9px;
+                            }
+                            .print-info { 
+                                display: none; 
+                            }
                         }
                     </style>
                 </head>
@@ -594,12 +318,12 @@
             
             // Préparer les données du tableau
             const tableData = [];
-            const tableColumns = ['Nom', 'Référence', 'Catégorie', 'Quantité', 'Prix'];
+            const tableColumns = ['Nom', 'Référence', 'Qté', 'Pr.unit'];
             
             $('#productsTable tbody tr:visible').each(function() {
                 const row = $(this);
                 const cells = row.find('td');
-                
+                s
                 if (cells.length > 0) {
                     const name = cells.eq(0).text().trim();
                     const reference = cells.eq(1).text().trim();
@@ -669,5 +393,159 @@
             // Les boutons utilisent maintenant onclick directement
         });
     </script>
-</body>
-</html>
+
+   <!-- <div class="vb-actions" style="display:flex; gap:8px; justify-content:center; margin-top:12px;">
+        <button class="btn-primary" onclick="goBack()">Retour</button>
+    </div>-->
+</div>
+
+<!-- Modal pour le transfert de stock -->
+<div id="transferModal" class="modal" style="display: none;">
+    <div class="modal-content" style="max-width: 600px;">
+        <div class="modal-header">
+            <h2><i class="fas fa-exchange-alt"></i> Transfert de Stock entre Magasins</h2>
+            <span class="close" onclick="closeTransferModal()">&times;</span>
+        </div>
+        <div class="modal-body">
+            @if ($errors->any())
+                <div class="vb-errors">
+                    <ul style="margin-left:18px; list-style:disc;">
+                        @foreach ($errors->all() as $error)
+                            <li>{{ $error }}</li>
+                        @endforeach
+                    </ul>
+                </div>
+            @endif
+
+            @if (session('success'))
+                <div class="vb-success">
+                    {{ session('success') }}
+                </div>
+            @endif
+
+            <form action="{{ route('products.transfer') }}" method="POST" id="transferForm">
+                @csrf
+
+                <div class="vb-field">
+                    <label class="vb-label">Magasin Source</label>
+                    <select name="from_magasin_id" id="from_magasin_id" class="vb-input" required>
+                        <option value="">Sélectionner le magasin source</option>
+                        @foreach($magasins as $magasin)
+                            <option value="{{ $magasin->id }}">{{ $magasin->nom }}</option>
+                        @endforeach
+                    </select>
+                    <div class="vb-help">Sélectionnez le magasin d'où provient le stock.</div>
+                </div>
+
+                <div class="vb-field">
+                    <label class="vb-label">Produit à transférer</label>
+                    <select name="product_id" id="product_id" class="vb-input" required disabled>
+                        <option value="">Sélectionnez d'abord le magasin source</option>
+                    </select>
+                    <div class="vb-help">Sélectionnez le produit à transférer.</div>
+                </div>
+
+                <div class="vb-field">
+                    <label class="vb-label">Magasin Destination</label>
+                    <select name="to_magasin_id" id="to_magasin_id" class="vb-input" required>
+                        <option value="">Sélectionner le magasin de destination</option>
+                        @foreach($magasins as $magasin)
+                            <option value="{{ $magasin->id }}">{{ $magasin->nom }}</option>
+                        @endforeach
+                    </select>
+                    <div class="vb-help">Sélectionnez le magasin de destination.</div>
+                </div>
+
+                <div class="vb-field">
+                    <label class="vb-label">Quantité à transférer</label>
+                    <input type="number" name="quantity" id="quantity" class="vb-input" min="1" required disabled />
+                    <div class="vb-help">Quantité disponible: <span id="available_quantity">-</span></div>
+                </div>
+
+                <div class="vb-info" id="product_info" style="display: none;">
+                    <strong>Informations du produit:</strong><br>
+                    <span id="product_details"></span>
+                </div>
+
+                <div class="vb-actions" style="display:flex; gap:8px; justify-content:flex-end; margin-top:15px;">
+                    <button type="button" onclick="closeTransferModal()">Annuler</button>
+                    <button type="submit" id="submit_btn" disabled>Effectuer le transfert</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script type="application/json" id="products-data">
+@json($productsForTransfer)
+</script>
+
+<style>
+/* Styles pour le modal */
+.modal {
+    position: fixed;
+    z-index: 1000;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    background-color: rgba(0,0,0,0.5);
+    backdrop-filter: blur(2px);
+}
+
+.modal-content {
+    background-color: #c0c0c0;
+    margin: 5% auto;
+    padding: 0;
+    border: 2px solid #fff;
+    border-right-color: #404040;
+    border-bottom-color: #404040;
+    width: 90%;
+    max-width: 600px;
+    box-shadow: 4px 4px 8px rgba(0,0,0,0.3);
+}
+
+.modal-header {
+    background: linear-gradient(#000080, #0000a0);
+    color: #fff;
+    padding: 12px 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 2px solid #000;
+}
+
+.modal-header h2 {
+    margin: 0;
+    font-family: "MS Sans Serif", Tahoma, Arial, sans-serif;
+    font-size: 16px;
+}
+
+.close {
+    color: #fff;
+    font-size: 28px;
+    font-weight: bold;
+    cursor: pointer;
+    line-height: 1;
+}
+
+.close:hover {
+    color: #ccc;
+}
+
+.modal-body {
+    padding: 20px;
+}
+
+/* Styles VB pour les éléments du modal */
+.vb-field { margin-bottom: 15px; }
+.vb-label { display: block; margin-bottom: 5px; font-family: "MS Sans Serif", Tahoma, Arial, sans-serif; font-size: 12px; font-weight: bold; }
+.vb-input { width: 100%; padding: 8px; border: 2px solid #fff; border-right-color: #404040; border-bottom-color: #404040; background: #fff; font-family: Tahoma, Arial, sans-serif; box-sizing: border-box; }
+.vb-help { color: #404040; font-size: 11px; margin-top: 3px; }
+.vb-info { background: #e6f3ff; color: #0066cc; border: 1px solid #0066cc; padding: 10px; margin-bottom: 10px; }
+.vb-success { background: #e6ffe6; color: #006b00; border: 1px solid #00a000; padding: 8px; margin-bottom: 10px; }
+.vb-errors { background: #ffe6e6; color: #6b0000; border: 1px solid #a00000; padding: 8px; margin-bottom: 10px; }
+.vb-actions button { font-family: "MS Sans Serif", Tahoma, Arial, sans-serif; font-size: 12px; color: #000; background: #c0c0c0; border: 2px solid #fff; border-right-color: #404040; border-bottom-color: #404040; padding: 6px 12px; cursor: pointer; }
+.vb-actions button:hover { filter: brightness(0.95); }
+.vb-actions button:disabled { background: #a0a0a0; color: #666; cursor: not-allowed; }
+</style>

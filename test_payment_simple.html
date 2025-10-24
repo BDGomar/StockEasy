@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Test Payment Simple</title>
+</head>
+<body>
+    <h1>Test Payment Simple</h1>
+    <button onclick="testPayment()">Test Payment</button>
+    <div id="result"></div>
+
+    <script>
+        async function testPayment() {
+            try {
+                // Récupérer un token CSRF valide
+                const csrfResponse = await fetch('/credit-payment');
+                const csrfText = await csrfResponse.text();
+                const csrfMatch = csrfText.match(/name="csrf-token" content="([^"]+)"/);
+                const csrfToken = csrfMatch ? csrfMatch[1] : '';
+                
+                console.log('CSRF Token:', csrfToken);
+                
+                // Envoyer la requête de paiement
+                const formData = new FormData();
+                formData.append('selected_invoice_id', '4');
+                formData.append('payment_amount', '500');
+                formData.append('_token', csrfToken);
+                
+                const response = await fetch('/credit-payment/process', {
+                    method: 'POST',
+                    body: formData,
+                    headers: {
+                        'X-Requested-With': 'XMLHttpRequest'
+                    }
+                });
+                
+                console.log('Response status:', response.status);
+                const responseText = await response.text();
+                console.log('Response text:', responseText);
+                
+                document.getElementById('result').innerHTML = '<pre>Status: ' + response.status + '\n\nResponse: ' + responseText + '</pre>';
+                
+            } catch (error) {
+                console.error('Error:', error);
+                document.getElementById('result').innerHTML = '<pre>Erreur: ' + error.message + '</pre>';
+            }
+        }
+    </script>
+</body>
+</html>
+

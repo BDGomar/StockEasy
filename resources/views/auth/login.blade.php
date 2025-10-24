@@ -17,6 +17,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="EasyStock">
     <meta name="application-name" content="EasyStock">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
     
     <style>
         * {
@@ -355,9 +356,8 @@
                 <p class="form-subtitle">Accédez à votre tableau de bord</p>
             </div>
 
-            <form method="POST" action="/login" class="form">
-                <!-- CSRF Token -->
-                <input type="hidden" name="_token" value="{{ csrf_token() }}">
+            <form method="POST" action="/login" class="form" id="loginForm">
+                @csrf
 
                 <!-- Username -->
                 <div class="form-group">
@@ -393,6 +393,19 @@
             var username = this.value;
             var email = username + '@gmail.com';
             document.getElementById('email').value = email;
+        });
+
+        // Rafraîchir le token CSRF si nécessaire
+        document.addEventListener('DOMContentLoaded', function() {
+            // Vérifier si le token CSRF est présent
+            var csrfToken = document.querySelector('meta[name="csrf-token"]');
+            if (!csrfToken) {
+                // Créer un meta tag CSRF
+                var meta = document.createElement('meta');
+                meta.name = 'csrf-token';
+                meta.content = document.querySelector('input[name="_token"]').value;
+                document.head.appendChild(meta);
+            }
         });
     </script>
 </body>

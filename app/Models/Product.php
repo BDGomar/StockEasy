@@ -9,9 +9,9 @@ class Product extends Model
 {
     use HasFactory;
 
-    protected $fillable = ['name', 'reference', 'reference_id', 'category_id', 'quantity', 'price', 'fournisseur'];
+    protected $fillable = ['name', 'reference_id', 'category_id', 'magasin_id', 'quantity', 'price'];
 
-    // Relation avec le modèle Category
+    // Relation avec le modèle Category (category_id est automatiquement récupéré depuis la référence)
     public function category()
     {
         return $this->belongsTo(Category::class);
@@ -21,6 +21,11 @@ class Product extends Model
     public function reference()
     {
         return $this->belongsTo(Reference::class, 'reference_id', 'id');
+    }
+
+    public function magasin()
+    {
+        return $this->belongsTo(Magasin::class);
     }
 
     public function scopeWithCategory($query, $category)

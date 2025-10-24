@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Test Interface Retour</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        .test-section { margin: 20px 0; padding: 15px; border: 1px solid #ccc; }
+        .success { color: green; }
+        .error { color: red; }
+        button { padding: 10px; margin: 5px; }
+        .log { background: #f5f5f5; padding: 10px; margin: 10px 0; font-family: monospace; }
+    </style>
+</head>
+<body>
+    <h1>Test Interface de Retour</h1>
+    
+    <div class="test-section">
+        <h3>Instructions de test :</h3>
+        <ol>
+            <li>Ouvrez la console du navigateur (F12)</li>
+            <li>Allez sur <code>http://127.0.0.1:8002/products/return</code></li>
+            <li>Regardez les logs dans la console</li>
+            <li>Tapez "ben" dans le champ de recherche</li>
+            <li>Cliquez sur "Sélectionner" pour une facture</li>
+            <li>Ajoutez des produits au retour</li>
+            <li>Cliquez sur "Traiter le Retour"</li>
+        </ol>
+    </div>
+
+    <div class="test-section">
+        <h3>Logs attendus :</h3>
+        <div class="log">
+🔄 Initialisation des fonctionnalités de retour...<br>
+📋 Éléments trouvés: {clientSearch: true, invoicesSection: true, ...}<br>
+✅ Écouteur de recherche ajouté<br>
+🔍 Recherche de client: ben<br>
+⏰ Recherche lancée pour: ben<br>
+🌐 Appel API pour client: ben<br>
+📡 Réponse API reçue: 200 OK<br>
+📋 Factures reçues: [array]<br>
+✅ Client sélectionné: ben<br>
+✅ Section factures affichée<br>
+📊 Affichage des factures: X<br>
+🎯 Sélection de la facture: XX<br>
+✅ Facture sélectionnée visuellement<br>
+📋 Chargement des détails de la facture...<br>
+🔍 Recherche de la facture dans le tableau: XX<br>
+📋 Nombre de lignes trouvées: X<br>
+✅ Bouton de facture trouvé<br>
+✅ Cellules de facture trouvées: 7<br>
+📊 Facture extraite: {id: XX, client: "ben", ...}<br>
+✅ Section retour affichée<br>
+🛍️ Chargement des produits de la facture...<br>
+📡 Réponse API produits: 200<br>
+📋 Factures reçues pour produits: X<br>
+✅ Produits trouvés: X<br>
+✅ Section retour affichée après chargement des produits<br>
+🎉 Fonctionnalités de retour initialisées avec succès<br>
+        </div>
+    </div>
+
+    <div class="test-section">
+        <h3>Test API direct :</h3>
+        <button onclick="testAPI()">Tester l'API</button>
+        <div id="apiResult"></div>
+    </div>
+
+    <script>
+        async function testAPI() {
+            const resultDiv = document.getElementById('apiResult');
+            resultDiv.innerHTML = 'Test en cours...';
+            
+            try {
+                const response = await fetch('/api/client-invoices/ben');
+                const data = await response.json();
+                
+                if (data.error) {
+                    resultDiv.innerHTML = `<div class="error">Erreur: ${data.error}</div>`;
+                } else {
+                    resultDiv.innerHTML = `
+                        <div class="success">✅ API fonctionne!</div>
+                        <p>Factures trouvées: ${data.length}</p>
+                        <p>Première facture: #${data[0].id} - ${data[0].client} - ${data[0].total} F</p>
+                        <p>Produits dans la première facture: ${data[0].products.length}</p>
+                    `;
+                }
+            } catch (error) {
+                resultDiv.innerHTML = `<div class="error">Erreur de connexion: ${error.message}</div>`;
+            }
+        }
+    </script>
+</body>
+</html>
+

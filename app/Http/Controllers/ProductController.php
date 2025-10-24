@@ -6,6 +6,7 @@ use Illuminate\Http\Request;
 use App\Models\Product;
 use App\Models\Reference;
 use App\Models\History; // Importer le modèle History
+use App\Models\Magasin; // Importer le modèle Magasin
 use Carbon\Carbon;
 use App\Models\Invoice;
 use App\Models\InvoiceProduct;
@@ -33,7 +34,11 @@ class ProductController extends Controller
                 ->get();
         }
 
-        return view('products.index', compact('products'));
+        // Ajouter les données nécessaires pour le modal de transfert
+        $magasins = Magasin::all();
+        $productsForTransfer = Product::with(['category', 'reference', 'magasin'])->get();
+
+        return view('products.index', compact('products', 'magasins', 'productsForTransfer'));
     }
 
     public function create()
@@ -41,31 +46,48 @@ class ProductController extends Controller
         return view('products.create');
     }
 
+    public function show($id)
+    {
+        $product = Product::with(['category', 'reference', 'magasin'])->find($id);
+
+        if (!$product) {
+            return redirect()->route('products.index')->with('error', 'Produit non trouvé.');
+        }
+
+        return view('products.show', compact('product'));
+    }
+
     public function store(Request $request)
     {
         $request->validate([
             'name' => 'required|string|max:255',
             'reference_id' => 'required|exists:product_references,id',
-            'category_id' => 'required|exists:categories,id',
+            'magasin_id' => 'required|exists:magasins,id',
             'quantity' => 'required|integer',
             'price' => 'required|numeric',
             'fournisseur' => 'nullable|string|max:80',
         ]);
 
-        $product = Product::where('name', $request->name)->where('category_id', $request->category_id)->first();
+        // Vérifier si le produit existe déjà dans ce magasin
+        $product = Product::where('name', $request->name)
+                          ->where('magasin_id', $request->magasin_id)
+                          ->first();
+        
         if ($product) {
+            // Mettre à jour la quantité et le prix du produit existant dans ce magasin
             $product->quantity += $request->quantity;
+            $product->price = $request->price; // Mettre à jour le prix
             $product->save();
         } else {
-            Product::create([
+            // Créer un nouveau produit pour ce magasin
+            $product = Product::create([
                 'name' => $request->name,
                 'reference_id' => $request->reference_id,
-                'category_id' => $request->category_id,
+                'magasin_id' => $request->magasin_id,
                 'quantity' => $request->quantity,
                 'price' => $request->price,
                 'fournisseur' => $request->fournisseur,
             ]);
-            $product = Product::where('name', $request->name)->where('category_id', $request->category_id)->first(); // Rechercher le produit nouvellement créé
         }
 
         // Enregistrer l'historique d'entrée avec product_name
@@ -83,7 +105,8 @@ class ProductController extends Controller
     public function showExitForm()
     {
         $products = Product::with(['category', 'reference'])->get(); // Récupère tous les produits avec leurs relations
-        return view('products.exit', compact('products'));
+        $magasins = Magasin::all(); // Récupère tous les magasins
+        return view('products.exit', compact('products', 'magasins'));
     }
 
 
@@ -93,6 +116,7 @@ public function decrement(Request $request)
     $request->validate([
         'client' => 'required|string|max:255',
         'phone' => 'nullable|string|max:20',
+        'magasin_id' => 'required|exists:magasins,id',
         'amount_paid' => 'required|numeric|min:0',
         'remaining_amount' => 'required|numeric|min:0',
         'products' => 'required|array|min:1',
@@ -105,12 +129,16 @@ public function decrement(Request $request)
     $productsData = [];
     $totalInvoice = 0;
 
-    // Vérifier chaque produit
+    // Vérifier chaque produit dans le magasin sélectionné
     foreach ($request->products as $index => $productData) {
-        $product = Product::with(['category', 'reference'])->where('name', $productData['name'])->first();
+        $product = Product::with(['category', 'reference'])
+            ->where('name', $productData['name'])
+            ->where('magasin_id', $request->magasin_id)
+            ->first();
         
         if (!$product) {
-            $errors["products.{$index}.name"] = "Produit '{$productData['name']}' non trouvé.";
+            $magasin = \App\Models\Magasin::find($request->magasin_id);
+            $errors["products.{$index}.name"] = "Produit '{$productData['name']}' non trouvé dans le magasin '{$magasin->nom}'.";
             continue;
         }
 
@@ -156,6 +184,7 @@ public function decrement(Request $request)
             'type' => 'sortie',
             'quantity' => $productData['quantity'],
             'user_name' => Auth::user()->name,
+            'magasin_id' => $request->magasin_id,
         ]);
     }
 
@@ -186,6 +215,7 @@ public function decrement(Request $request)
         'amount_paid' => $amountPaid,
         'remaining_amount' => $remainingAmount,
         'payment_status' => $paymentStatus,
+        'magasin_id' => $request->magasin_id,
     ]);
 
     // Créer les enregistrements invoice_products pour chaque produit
@@ -341,7 +371,8 @@ public function decrement(Request $request)
     public function showProductExitForm()
 {
     $products = Product::with(['category', 'reference'])->get(); // Récupère tous les produits avec leurs relations
-    return view('products.exit', compact('products'));
+    $magasins = Magasin::all(); // Récupère tous les magasins
+    return view('products.exit', compact('products', 'magasins'));
 }
 
     // Afficher la liste des débiteurs
@@ -385,6 +416,393 @@ public function decrement(Request $request)
                 'success' => false,
                 'message' => 'Client non trouvé'
             ]);
+        }
+    }
+
+    // Afficher le formulaire de transfert de stock
+    public function showTransferForm()
+    {
+        $magasins = Magasin::all();
+        $products = Product::with(['category', 'reference', 'magasin'])->get();
+        
+        return view('products.transfer', compact('magasins', 'products'));
+    }
+
+    // Traiter le transfert de stock entre magasins
+    public function transferStock(Request $request)
+    {
+        $request->validate([
+            'product_id' => 'required|exists:products,id',
+            'from_magasin_id' => 'required|exists:magasins,id',
+            'to_magasin_id' => 'required|exists:magasins,id|different:from_magasin_id',
+            'quantity' => 'required|integer|min:1',
+        ]);
+
+        $product = Product::find($request->product_id);
+        $fromMagasin = Magasin::find($request->from_magasin_id);
+        $toMagasin = Magasin::find($request->to_magasin_id);
+
+        // Vérifier que le produit appartient au magasin source
+        if ($product->magasin_id != $request->from_magasin_id) {
+            return back()->withErrors(['product_id' => 'Ce produit n\'appartient pas au magasin source sélectionné.']);
+        }
+
+        // Vérifier que la quantité est disponible
+        if ($product->quantity < $request->quantity) {
+            return back()->withErrors(['quantity' => 'Quantité insuffisante en stock. Stock disponible: ' . $product->quantity]);
+        }
+
+        // Effectuer le transfert
+        DB::beginTransaction();
+        
+        try {
+            // Décrémenter la quantité du magasin source
+            $product->quantity -= $request->quantity;
+            $product->save();
+
+            // Chercher ou créer le produit dans le magasin de destination
+            $destinationProduct = Product::where('name', $product->name)
+                ->where('category_id', $product->category_id)
+                ->where('reference_id', $product->reference_id)
+                ->where('magasin_id', $request->to_magasin_id)
+                ->first();
+
+            if ($destinationProduct) {
+                // Si le produit existe déjà dans le magasin de destination, ajouter la quantité
+                $destinationProduct->quantity += $request->quantity;
+                $destinationProduct->save();
+            } else {
+                // Si le produit n'existe pas, le créer dans le magasin de destination
+                Product::create([
+                    'name' => $product->name,
+                    'reference_id' => $product->reference_id,
+                    'category_id' => $product->category_id,
+                    'quantity' => $request->quantity,
+                    'price' => $product->price,
+                    'fournisseur' => $product->fournisseur,
+                    'magasin_id' => $request->to_magasin_id,
+                ]);
+            }
+
+            // Enregistrer l'historique du transfert
+            History::create([
+                'product_name' => $product->name,
+                'type' => 'transfert',
+                'quantity' => $request->quantity,
+                'user_name' => Auth::user()->name,
+                'details' => "Transfert de {$fromMagasin->nom} vers {$toMagasin->nom}",
+            ]);
+
+            DB::commit();
+
+            return redirect()->back()->with('success', 
+                "Transfert effectué avec succès: {$request->quantity} unités de {$product->name} transférées de {$fromMagasin->nom} vers {$toMagasin->nom}.");
+
+        } catch (\Exception $e) {
+            DB::rollback();
+            return back()->withErrors(['error' => 'Une erreur est survenue lors du transfert: ' . $e->getMessage()]);
+        }
+    }
+
+    // Afficher l'inventaire des produits par magasin
+    public function showInventory(Request $request)
+    {
+        $magasinId = $request->input('magasin_id');
+        $magasins = Magasin::all();
+        
+        $query = Product::with(['category', 'reference', 'magasin']);
+        
+        if ($magasinId) {
+            $query->where('magasin_id', $magasinId);
+        }
+        
+        $products = $query->orderBy('name')->get();
+        
+        // Calculer les totaux
+        $totalProducts = $products->count();
+        $totalValue = $products->sum(function($product) {
+            return $product->quantity * $product->price;
+        });
+        $averagePrice = $totalProducts > 0 ? $totalValue / $totalProducts : 0;
+        
+        return view('products.inventory', compact('products', 'magasins', 'magasinId', 'totalProducts', 'totalValue', 'averagePrice'));
+    }
+
+    /**
+     * Récupérer les produits d'un magasin spécifique (pour AJAX)
+     */
+    public function getProductsByMagasin($magasinId)
+    {
+        $products = Product::with(['reference', 'category'])
+            ->where('magasin_id', $magasinId)
+            ->orderBy('name')
+            ->get()
+            ->map(function($product) {
+                return [
+                    'id' => $product->id,
+                    'name' => $product->name,
+                    'quantity' => $product->quantity,
+                    'price' => $product->price,
+                    'reference' => $product->reference ? $product->reference->reference : null
+                ];
+            });
+
+        return response()->json($products);
+    }
+
+    // Afficher le formulaire de règlement des crédits
+    public function showCreditPaymentForm()
+    {
+        return view('invoices.credit-payment');
+    }
+
+    // Traiter le règlement des crédits
+    public function processCreditPayment(Request $request)
+    {
+        try {
+            $request->validate([
+                'selected_invoice_id' => 'required|exists:invoices,id',
+                'payment_amount' => 'required|numeric|min:0.01'
+            ]);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            if ($request->ajax()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Données de validation invalides',
+                    'errors' => $e->errors()
+                ], 422);
+            }
+            throw $e;
+        }
+
+        try {
+            $invoice = Invoice::findOrFail($request->selected_invoice_id);
+            
+            // Vérifier que le montant à payer ne dépasse pas le montant restant
+            if ($request->payment_amount > $invoice->remaining_amount) {
+                if ($request->ajax()) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'Le montant à payer ne peut pas dépasser le montant restant.'
+                    ], 400);
+                }
+                return redirect()->back()->with('error', 'Le montant à payer ne peut pas dépasser le montant restant.');
+            }
+
+            // Mettre à jour le montant payé
+            $invoice->amount_paid += $request->payment_amount;
+            
+            // Recalculer le montant restant
+            $invoice->remaining_amount = max(0, $invoice->total - $invoice->amount_paid);
+            
+            // Mettre à jour le statut de paiement
+            if ($invoice->remaining_amount == 0) {
+                $invoice->payment_status = 'paid';
+            } else {
+                $invoice->payment_status = 'partial';
+            }
+            
+            $invoice->save();
+
+            // Créer un historique de paiement
+            History::create([
+                'action' => 'credit_payment',
+                'description' => 'Règlement de crédit - Facture #' . $invoice->id,
+                'amount' => $request->payment_amount,
+                'user_name' => auth()->user()->name ?? 'Système',
+                'details' => json_encode([
+                    'invoice_id' => $invoice->id,
+                    'remaining_amount' => $invoice->remaining_amount
+                ])
+            ]);
+
+            // Retourner les données du paiement pour le modal
+            $response = [
+                'success' => true,
+                'message' => 'Règlement effectué avec succès',
+                'payment_data' => [
+                    'invoice_id' => $invoice->id,
+                    'client' => $invoice->client,
+                    'invoice_number' => str_pad($invoice->id, 7, '0', STR_PAD_LEFT),
+                    'total_amount' => $invoice->total,
+                    'amount_paid_before' => $invoice->amount_paid - $request->payment_amount,
+                    'payment_amount' => $request->payment_amount,
+                    'remaining_amount' => $invoice->remaining_amount,
+                    'payment_date' => now()->format('d/m/Y H:i:s'),
+                    'payment_reference' => 'PAY-' . date('YmdHis')
+                ]
+            ];
+            
+            \Log::info('Payment response:', $response);
+            
+            return response()->json($response);
+
+        } catch (\Exception $e) {
+            if ($request->ajax()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Erreur lors du règlement: ' . $e->getMessage()
+                ], 500);
+            }
+            return redirect()->back()->with('error', 'Erreur lors du règlement: ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * Afficher le formulaire de retour de produits
+     */
+    public function showReturnForm()
+    {
+        $products = Product::with(['category', 'magasin'])->get();
+        return view('products.return', compact('products'));
+    }
+
+    /**
+     * Récupérer les factures d'un client
+     */
+    public function getClientInvoices($clientName)
+    {
+        try {
+            $invoices = Invoice::where('client', 'like', '%' . $clientName . '%')
+                ->with(['invoiceProducts.product'])
+                ->orderBy('created_at', 'desc')
+                ->get()
+                ->map(function($invoice) {
+                    return [
+                        'id' => $invoice->id,
+                        'client' => $invoice->client,
+                        'total' => $invoice->total,
+                        'amount_paid' => $invoice->amount_paid,
+                        'remaining_amount' => $invoice->remaining_amount,
+                        'created_at' => $invoice->created_at->format('d/m/Y'),
+                        'status' => $invoice->remaining_amount <= 0 ? 'paid' : ($invoice->amount_paid > 0 ? 'partial' : 'unpaid'),
+                        'products' => $invoice->invoiceProducts->map(function($item) {
+                            return [
+                                'id' => $item->product_id,
+                                'name' => $item->product->name ?? 'Produit supprimé',
+                                'quantity' => $item->quantity,
+                                'price' => $item->sale_price ?? $item->price ?? 0,
+                                'total' => $item->total
+                            ];
+                        })
+                    ];
+                });
+
+            return response()->json($invoices);
+        } catch (\Exception $e) {
+            return response()->json(['error' => 'Erreur lors de la récupération des factures: ' . $e->getMessage()], 500);
+        }
+    }
+
+    /**
+     * Afficher le formulaire de traitement du retour
+     */
+    public function showProcessReturnForm($invoiceId)
+    {
+        try {
+            $invoice = Invoice::with(['invoiceProducts.product'])->findOrFail($invoiceId);
+            $products = Product::with(['category', 'magasin'])->get();
+            
+            return view('products.process-return', compact('invoice', 'products'));
+        } catch (\Exception $e) {
+            return redirect()->back()->with('error', 'Facture non trouvée: ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * Traiter le retour de produits
+     */
+    public function processReturn(Request $request)
+    {
+        try {
+            \Log::info('Début du traitement de retour', $request->all());
+            
+            $request->validate([
+                'original_invoice_id' => 'required|exists:invoices,id',
+                'client_id' => 'required',
+                'products' => 'required|array|min:1',
+                'products.*.product_id' => 'required|exists:products,id',
+                'products.*.quantity' => 'required|integer|min:1',
+                'products.*.price' => 'required|numeric|min:0',
+                'products.*.type' => 'required|in:return,new'
+            ]);
+            
+            \Log::info('Validation réussie');
+
+            DB::beginTransaction();
+            \Log::info('Transaction démarrée');
+
+            $originalInvoice = Invoice::findOrFail($request->original_invoice_id);
+            $products = $request->products;
+            \Log::info('Facture originale trouvée', ['invoice_id' => $originalInvoice->id, 'products_count' => count($products)]);
+
+            // Calculer le total du retour
+            $totalReturn = collect($products)->sum(function($product) {
+                return $product['quantity'] * $product['price'];
+            });
+
+            // Créer une nouvelle facture pour le retour
+            $returnInvoice = Invoice::create([
+                'client' => $originalInvoice->client,
+                'phone' => $originalInvoice->phone,
+                'total' => $totalReturn,
+                'amount_paid' => 0,
+                'remaining_amount' => $totalReturn,
+                'type' => 'return',
+                'original_invoice_id' => $originalInvoice->id,
+                'return_type' => 'credit'
+            ]);
+
+            // Ajouter les produits à la facture de retour
+            foreach ($products as $productData) {
+                $product = Product::findOrFail($productData['product_id']);
+                
+                // Créer l'entrée dans invoice_products
+                InvoiceProduct::create([
+                    'invoice_id' => $returnInvoice->id,
+                    'product_id' => $product->id,
+                    'product_name' => $product->name,
+                    'quantity' => $productData['quantity'],
+                    'purchase_price' => $product->price, // Prix d'achat du produit
+                    'sale_price' => $productData['price'], // Prix de vente dans le retour
+                    'total' => $productData['quantity'] * $productData['price']
+                ]);
+
+                if ($productData['type'] === 'return') {
+                    // Remettre le produit en stock
+                    $product->increment('quantity', $productData['quantity']);
+                } else {
+                    // Nouveau produit - décrémenter le stock
+                    $product->decrement('quantity', $productData['quantity']);
+                }
+            }
+
+            // Créer un historique
+            History::create([
+                'user_name' => auth()->user()->name ?? 'Système',
+                'product_name' => 'Retour de produits',
+                'type' => 'return',
+                'quantity' => count($products),
+                'details' => json_encode([
+                    'action' => 'product_return',
+                    'description' => 'Retour de produits - Facture originale #' . $originalInvoice->id,
+                    'amount' => $totalReturn,
+                    'original_invoice_id' => $originalInvoice->id,
+                    'return_invoice_id' => $returnInvoice->id,
+                    'return_type' => 'credit',
+                    'products_count' => count($products)
+                ])
+            ]);
+
+            DB::commit();
+            \Log::info('Transaction commitée - Facture de retour créée', ['return_invoice_id' => $returnInvoice->id]);
+
+            return redirect()->route('products.return.form')->with('success', 'Retour traité avec succès. Facture de retour #' . $returnInvoice->id);
+
+        } catch (\Exception $e) {
+            DB::rollBack();
+            \Log::error('Erreur lors du traitement du retour', ['error' => $e->getMessage(), 'trace' => $e->getTraceAsString()]);
+            return redirect()->back()->with('error', 'Erreur lors du traitement du retour: ' . $e->getMessage());
         }
     }
 

@@ -1,315 +1,135 @@
+{{-- Fragment partiel sans layout/section --}}
+<style>
+/* Style "Visual Basic" / Windows classique */
+.vb-window { background:#c0c0c0; padding:12px; border:2px solid #fff; border-right-color:#404040; border-bottom-color:#404040; }
+.vb-titlebar { background: linear-gradient(#000080, #0000a0); color:#fff; padding:6px 10px; font-weight:bold; margin:-12px -12px 12px -12px; border-bottom:2px solid #000; font-family: "MS Sans Serif", Tahoma, Arial, sans-serif; }
+.vb-panel { background:#e0e0e0; padding:10px; border:2px solid #808080; border-top-color:#fff; border-left-color:#fff; }
+.vb-field { margin-bottom:10px; }
+.vb-label { display:block; margin-bottom:4px; font-family: "MS Sans Serif", Tahoma, Arial, sans-serif; font-size:12px; }
+.vb-input { width:100%; padding:6px 8px; border:2px solid #fff; border-right-color:#404040; border-bottom-color:#404040; background:#fff; font-family: Tahoma, Arial, sans-serif; }
+.vb-actions a, .vb-actions button { font-family: "MS Sans Serif", Tahoma, Arial, sans-serif; font-size:12px; color:#000; background:#c0c0c0; border:2px solid #fff; border-right-color:#404040; border-bottom-color:#404040; padding:4px 10px; text-decoration:none; display:inline-block; }
+.vb-actions a:hover, .vb-actions button:hover { filter:brightness(0.95); }
+.vb-errors { background:#ffe6e6; color:#6b0000; border:1px solid #a00000; padding:8px; margin-bottom:10px; }
+.vb-help { color:#404040; font-size:11px; margin-top:2px; }
+</style>
 
-    <style>
-        body {
-            font-family: Arial, sans-serif;
-            background-color: #f4f4f4;
-            margin-top: 50px;
-            padding: 0;
-        }
-        #buton {
-            margin-top: 50px;
-            height: 50px;
-            width: 100px;
-            border-radius: 10px;
-            background-color: rgb(13, 100, 231);
-            font-weight: bold;
-            font-size: 20px;
-            color: #fff;
-        }
-        .container1 {
-            width: 90%;
-            max-width: 1200px;
-            margin: 20px auto;
-            padding: 40px !important;
-            background-color: #f5f5f5;
-            border-radius: 8px;
-            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
-        }
-        .container {
-            width: 90%;
-            max-width: 1200px;
-            margin: 20px auto;
-            padding: 40px;
-            background-color: #f5f5f5;
-            border-radius: 8px;
-            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
-        }
-        h1 {
-            margin-bottom: 20px;
-            font-size: 1.8em;
-            color: #333;
-            text-align: center;
-        }
-        .custom-table {
-            width: 100%;
-            border-collapse: collapse;
-            margin-top: 20px;
-            background-color: #fff;
-            border-radius: 8px;
-            overflow: hidden;
-            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
-        }
-        .custom-table th, .custom-table td {
-            border: 1px solid #ddd;
-            padding: 12px;
-            text-align: center;
-        }
-        .custom-table th {
-            background-color: #007bff;
-            color: white;
-            font-weight: bold;
-        }
-        .custom-table tr:nth-child(even) {
-            background-color: #f9f9f9;
-        }
-        .custom-table tr:hover {
-            background-color: #b5e1a4;
-        }
-        .btn-primary {
-            padding: 10px 15px;
-            border: none;
-            border-radius: 4px;
-            color: white;
-            background-color: #007bff;
-            text-decoration: none;
-            cursor: pointer;
-            font-size: 14px;
-            display: inline-block;
-            margin: 5px 0;
-        }
-        .btn-primary:hover {
-            background-color: #0056b3;
-        }
-        .alert-success {
-            color: #155724;
-            background-color: #d4edda;
-            border-color: #c3e6cb;
-            padding: 10px;
-            border-radius: 4px;
-            margin-bottom: 20px;
-        }
-        form {
-            margin-bottom: 20px;
-        }
-        form select {
-            padding: 8px;
-            border-radius: 4px;
-            border: 1px solid #ddd;
-            margin-right: 10px;
-            display: inline-block;
-        }
-        form button {
-            padding: 8px 12px;
-            border: none;
-            border-radius: 4px;
-            color: white;
-            background-color: #007bff;
-            cursor: pointer;
-            font-size: 14px;
-            display: inline-block;
-        }
-        form button:hover {
-            background-color: #0056b3;
-        }
-        
-        /* Styles pour les champs de formulaire */
-        .form-group {
-            margin-bottom: 20px;
-        }
-        
-        .form-group label {
-            display: block;
-            margin-bottom: 5px;
-            font-weight: bold;
-            color: #333;
-        }
-        
-        .form-control {
-            width: 100%;
-            padding: 10px;
-            border: 1px solid #ddd;
-            border-radius: 4px;
-            font-size: 14px;
-            box-sizing: border-box;
-        }
-        
-        .form-control:focus {
-            outline: none;
-            border-color: #007bff;
-            box-shadow: 0 0 0 2px rgba(0, 123, 255, 0.25);
-        }
-        
-        /* Styles pour l'autocomplétion */
-        .autocomplete-container {
-            position: relative;
-        }
-        
-        .autocomplete-suggestions {
-            position: absolute;
-            top: 100%;
-            left: 0;
-            right: 0;
-            background: white;
-            border: 1px solid #ddd;
-            border-top: none;
-            border-radius: 0 0 4px 4px;
-            max-height: 200px;
-            overflow-y: auto;
-            z-index: 1000;
-            display: none;
-        }
-        
-        .autocomplete-suggestion {
-            padding: 10px;
-            cursor: pointer;
-            border-bottom: 1px solid #f0f0f0;
-        }
-        
-        .autocomplete-suggestion:hover,
-        .autocomplete-suggestion.selected {
-            background-color: #f8f9fa;
-        }
-        
-        .autocomplete-suggestion:last-child {
-            border-bottom: none;
-        }
-        
-        .btn {
-            padding: 10px 20px;
-            border: none;
-            border-radius: 4px;
-            cursor: pointer;
-            text-decoration: none;
-            display: inline-block;
-            margin-right: 10px;
-            margin-top: 10px;
-        }
-        
-        .btn-primary {
-            background-color: #007bff;
-            color: white;
-        }
-        
-        .btn-primary:hover {
-            background-color: #0056b3;
-        }
-        
-        .btn-secondary {
-            background-color: #6c757d;
-            color: white;
-        }
-        
-        .btn-secondary:hover {
-            background-color: #545b62;
-        }
-        
-        .btn-info {
-            background-color: #17a2b8;
-            color: white;
-        }
-        
-        .btn-info:hover {
-            background-color: #138496;
-        }
-    </style>
+<div class="vb-window">
+    <div class="vb-titlebar">Ajouter un nouveau produit</div>
 
-    <div class="container1">
-        <h1>Ajouter un nouveau produit</h1>
+    @if ($errors->any())
+        <div class="vb-errors">
+            <ul style="margin-left:18px; list-style:disc;">
+                @foreach ($errors->all() as $error)
+                    <li>{{ $error }}</li>
+                @endforeach
+            </ul>
+        </div>
+    @endif
 
-        <form action="{{ route('products.store') }}" method="POST">
-            @csrf
-            <div class="form-group">
-                <label for="name"><i class="fas fa-box"></i> Nom du produit</label>
-                <input type="text" class="form-control" id="name" name="name" required>
-            </div>
+    <form action="{{ route('products.store') }}" method="POST" class="vb-panel">
+        @csrf
+
+        <div class="vb-field">
+            <label class="vb-label">Nom du produit</label>
+            <input type="text" name="name" class="vb-input" value="{{ old('name') }}" />
+        </div>
             
-            <div class="form-group">
-                <label for="reference_id"><i class="fas fa-barcode"></i> Référence de l'article</label>
-                <select class="form-control" id="reference_id" name="reference_id" required>
-                    <option value="">Sélectionner une référence</option>
-                    @foreach(\App\Models\Reference::with('categorie')->get() as $reference)
-                        <option value="{{ $reference->id }}" data-category="{{ $reference->categorie_id }}">
-                            {{ $reference->reference }} - {{ $reference->categorie->name }}
-                        </option>
-                    @endforeach
-                </select>
-                <small class="text-muted">Sélectionnez une référence existante dans la liste.</small>
-            </div>
-            <div class="form-group">
-            <label for="category_id">Catégorie</label>
-            <select class="form-control" id="category_id" name="category_id" required>
-                <option value="">Sélectionner une catégorie</option>
-                @foreach(\App\Models\Category::where('is_active', true)->get() as $category)
-                    <option value="{{ $category->id }}" style="color: {{ $category->color }};">
-                        {{ $category->name }}
+        <div class="vb-field">
+            <label class="vb-label">Référence de l'article</label>
+            <select name="reference_id" id="reference_id" class="vb-input" required>
+                <option value="">Sélectionner une référence</option>
+                @foreach(\App\Models\Reference::with('categorie')->get() as $reference)
+                    <option value="{{ $reference->id }}" data-name="{{ $reference->reference }}" data-category="{{ $reference->categorie_id }}" {{ old('reference_id') == $reference->id ? 'selected' : '' }}>
+                        {{ $reference->reference }}
                     </option>
                 @endforeach
             </select>
+            <div class="vb-help">Sélectionnez une référence existante dans la liste.</div>
         </div>
-            <div class="form-group">
-                <label for="quantity">Quantité</label>
-                <input type="number" class="form-control" id="quantity" name="quantity" required>
-            </div>
-            <div class="form-group">
-                <label for="price">Prix</label>
-                <input type="text" class="form-control" id="price" name="price" required>
-            </div>
-            <div class="form-group">
-                <label for="fournisseur">Nom du Fournisseur :</label>
-                <input type="text" class="form-control" id="fournisseur" name="fournisseur" required>
-            </div>
-            <button type="submit" class="btn btn-primary">Ajouter</button>
-        </form>
-
-        <a href="{{ url('/dashboard') }}" class="btn btn-secondary mt-2">Retour à la liste des produits</a>
-        <a href="{{ url('/dashboard') }}" class="btn btn-info mt-2">Retour au Tableau de Bord</a>
 
 
-    </div>
+        <div class="vb-field">
+            <label class="vb-label">Magasin</label>
+            <select name="magasin_id" class="vb-input" required>
+                <option value="">Sélectionner un magasin</option>
+                @foreach(\App\Models\Magasin::orderBy('nom')->get() as $magasin)
+                    <option value="{{ $magasin->id }}" {{ old('magasin_id') == $magasin->id ? 'selected' : '' }}>{{ $magasin->nom }}</option>
+                @endforeach
+            </select>
+        </div>
 
-    <script>
-        document.addEventListener('DOMContentLoaded', function() {
-            const referenceSelect = document.getElementById('reference_id');
-            const categorySelect = document.getElementById('category_id');
+        <div class="vb-field">
+            <label class="vb-label">Quantité</label>
+            <input type="number" name="quantity" class="vb-input" value="{{ old('quantity') }}" min="0" required />
+        </div>
 
-            // Synchroniser la catégorie quand une référence est sélectionnée
-            referenceSelect.addEventListener('change', function() {
-                const selectedOption = this.options[this.selectedIndex];
-                if (selectedOption.value) {
-                    const categoryId = selectedOption.getAttribute('data-category');
-                    categorySelect.value = categoryId;
-                }
+        <div class="vb-field">
+            <label class="vb-label">Prix</label>
+            <input type="number" name="price" class="vb-input" value="{{ old('price') }}" step="0.01" min="0" required />
+        </div>
+
+        <div class="vb-actions" style="display:flex; gap:8px;">
+            <button type="submit">Ajouter</button>
+            <a href="{{ route('dashboard') }}">Annuler</a>
+        </div>
+    </form>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const referenceSelect = document.getElementById('reference_id');
+    const nameInput = document.querySelector('input[name="name"]');
+
+    // Synchroniser le nom avec la référence sélectionnée
+    referenceSelect.addEventListener('change', function() {
+        const selectedOption = this.options[this.selectedIndex];
+        
+        if (selectedOption.value) {
+            // Récupérer la référence depuis l'attribut data-name
+            const referenceCode = selectedOption.getAttribute('data-name');
+            
+            console.log('Référence sélectionnée:', {
+                value: selectedOption.value,
+                reference: referenceCode
             });
+            
+            // Remplir automatiquement le nom avec la référence
+            if (referenceCode) {
+                nameInput.value = referenceCode;
+            }
+        } else {
+            // Si aucune référence sélectionnée, vider le nom
+            nameInput.value = '';
+        }
+    });
 
-            // Validation du formulaire
-            document.querySelector('form').addEventListener('submit', function(e) {
-                // Vérifier que tous les champs requis sont remplis
-                const name = document.getElementById('name').value.trim();
-                const reference = document.getElementById('reference_id').value;
-                const category = document.getElementById('category_id').value;
-                const quantity = document.getElementById('quantity').value;
-                const price = document.getElementById('price').value;
+    // Validation du formulaire
+    document.querySelector('form').addEventListener('submit', function(e) {
+        // Vérifier que tous les champs requis sont remplis
+        const reference = document.querySelector('select[name="reference_id"]').value;
+        const magasin = document.querySelector('select[name="magasin_id"]').value;
+        const quantity = document.querySelector('input[name="quantity"]').value;
+        const price = document.querySelector('input[name="price"]').value;
 
-                if (!name || !reference || !category || !quantity || !price) {
-                    e.preventDefault();
-                    alert('Veuillez remplir tous les champs obligatoires.');
-                    return;
-                }
+        if (!reference || !magasin || !quantity || !price) {
+            e.preventDefault();
+            alert('Veuillez remplir tous les champs obligatoires.');
+            return;
+        }
 
-                // Valider le format du prix
-                if (isNaN(price) || parseFloat(price) <= 0) {
-                    e.preventDefault();
-                    alert('Veuillez entrer un prix valide.');
-                    return;
-                }
+        // Valider le format du prix
+        if (isNaN(price) || parseFloat(price) <= 0) {
+            e.preventDefault();
+            alert('Veuillez entrer un prix valide.');
+            return;
+        }
 
-                // Valider la quantité
-                if (isNaN(quantity) || parseInt(quantity) <= 0) {
-                    e.preventDefault();
-                    alert('Veuillez entrer une quantité valide.');
-                    return;
-                }
-            });
-        });
-    </script>
-
+        // Valider la quantité
+        if (isNaN(quantity) || parseInt(quantity) <= 0) {
+            e.preventDefault();
+            alert('Veuillez entrer une quantité valide.');
+            return;
+        }
+    });
+});
+</script>

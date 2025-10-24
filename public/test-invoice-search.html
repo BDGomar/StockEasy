@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Test Invoice Search</title>
+</head>
+<body>
+    <h1>Test de la recherche de factures</h1>
+    <button onclick="testSearch()">Tester la recherche</button>
+    <div id="result"></div>
+
+    <script>
+    function testSearch() {
+        console.log('Test de la recherche...');
+        fetch('/invoices/search')
+            .then(response => {
+                console.log('Status:', response.status);
+                console.log('Headers:', response.headers);
+                return response.text();
+            })
+            .then(html => {
+                console.log('HTML reçu:', html.length, 'caractères');
+                document.getElementById('result').innerHTML = '<pre>' + html.substring(0, 500) + '...</pre>';
+            })
+            .catch(error => {
+                console.error('Erreur:', error);
+                document.getElementById('result').innerHTML = 'Erreur: ' + error.message;
+            });
+    }
+    </script>
+</body>
+</html>
+

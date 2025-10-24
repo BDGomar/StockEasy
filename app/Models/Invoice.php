@@ -10,7 +10,7 @@ class Invoice extends Model
     use HasFactory;
 
     protected $fillable = [
-        'product_name', 'quantity', 'price', 'total', 'benefit', 'amount_paid', 'remaining_amount', 'payment_status', 'client', 'phone', 'products_data'
+        'product_name', 'quantity', 'price', 'total', 'benefit', 'amount_paid', 'remaining_amount', 'payment_status', 'client', 'phone', 'products_data', 'type', 'original_invoice_id', 'return_type'
     ];
 
     protected $casts = [
@@ -124,10 +124,22 @@ class Invoice extends Model
         return round(($this->amount_paid / $this->total) * 100, 2);
     }
 
+    // Accessor pour calculer le montant restant
+    public function getRemainingAmountAttribute($value)
+    {
+        // Si le champ est défini et non nul, l'utiliser
+        if ($value !== null) {
+            return $value;
+        }
+        
+        // Sinon, calculer le montant restant
+        return max(0, $this->total - $this->amount_paid);
+    }
+
     // Scope pour les factures avec reliquat
     public function scopeWithRemainingAmount($query)
     {
-        return $query->where('remaining_amount', '>', 0);
+        return $query->whereRaw('(total - amount_paid) > 0');
     }
 
     // Scope pour les factures payées

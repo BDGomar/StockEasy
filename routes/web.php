@@ -48,6 +48,17 @@ Route::view('/vendeur/dashboard', 'vendeur.dashboard')->name('vendeur.dashboard'
 
 use App\Http\Controllers\ProductController;
 
+// Routes spécifiques AVANT la route resource pour éviter les conflits
+Route::get('/products/return', [ProductController::class, 'showReturnForm'])->name('products.return.form')->middleware('auth');
+Route::get('/products/return/process/{invoiceId}', [ProductController::class, 'showProcessReturnForm'])->name('products.return.process.form')->middleware('auth');
+Route::post('/products/return/process', [ProductController::class, 'processReturn'])->name('products.return.process')->middleware('auth');
+Route::get('/api/client-invoices/{clientName}', [ProductController::class, 'getClientInvoices'])->name('api.client-invoices')->middleware('auth');
+Route::get('/products/transfer', [ProductController::class, 'showTransferForm'])->name('products.transfer.form')->middleware('auth');
+Route::post('/products/transfer', [ProductController::class, 'transferStock'])->name('products.transfer')->middleware('auth');
+Route::get('/products/exit', [ProductController::class, 'showProductExitForm'])->name('products.exit');
+Route::get('/products/by-magasin/{magasinId}', [ProductController::class, 'getProductsByMagasin'])->name('products.by-magasin');
+
+// Route resource pour les autres opérations CRUD
 Route::resource('products', ProductController::class);
 // routes/web.php
 
@@ -56,20 +67,131 @@ Route::get('/products/create', [ProductController::class, 'create'])->name('prod
 
 Route::post('/products', [ProductController::class, 'store'])->name('products.store');
 
-// Route pour afficher le formulaire de retrait de produit
-Route::get('/exit-product', [ProductController::class, 'showExitForm'])->name('products.exit.form');
-
 // Route pour traiter le formulaire de retrait de produit
 Route::post('/products/decrement', [ProductController::class, 'decrement'])->name('products.decrement');
 
 // Route pour afficher la liste des débiteurs
 Route::get('/debtors', [ProductController::class, 'showDebtors'])->name('debtors.index');
 
+// Route pour afficher l'inventaire
+Route::get('/inventory', [ProductController::class, 'showInventory'])->name('products.inventory');
 
-Route::get('products/{product}/edit', [ProductController::class, 'edit'])->name('products.edit');
-Route::put('products/{product}', [ProductController::class, 'update'])->name('products.update');
+// Route pour afficher le formulaire de règlement des crédits
+Route::get('/credit-payment', [ProductController::class, 'showCreditPaymentForm'])->name('credit-payment.form');
 
-Route::get('/products', [ProductController::class, 'index'])->name('products.index');
+// Route pour traiter le règlement des crédits
+Route::post('/credit-payment/process', [ProductController::class, 'processCreditPayment'])->name('credit-payment.process');
+
+// Route API simple pour le paiement (sans middleware)
+Route::post('/api/credit-payment', function(\Illuminate\Http\Request $request) {
+    try {
+        $request->validate([
+            'selected_invoice_id' => 'required|exists:invoices,id',
+            'payment_amount' => 'required|numeric|min:0.01'
+        ]);
+
+        $invoice = \App\Models\Invoice::findOrFail($request->selected_invoice_id);
+        
+        // Vérifier que le montant à payer ne dépasse pas le montant restant
+        if ($request->payment_amount > $invoice->remaining_amount) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Le montant à payer ne peut pas dépasser le montant restant.'
+            ], 400);
+        }
+
+        // Mettre à jour le montant payé
+        $invoice->amount_paid += $request->payment_amount;
+        
+        // Recalculer le montant restant
+        $invoice->remaining_amount = max(0, $invoice->total - $invoice->amount_paid);
+        
+        // Mettre à jour le statut de paiement
+        if ($invoice->remaining_amount == 0) {
+            $invoice->payment_status = 'paid';
+        } else {
+            $invoice->payment_status = 'partial';
+        }
+        
+        $invoice->save();
+
+        // Créer un historique de paiement
+        \App\Models\History::create([
+            'action' => 'credit_payment',
+            'description' => 'Règlement de crédit - Facture #' . $invoice->id,
+            'amount' => $request->payment_amount,
+            'user_name' => 'Système',
+            'details' => json_encode([
+                'invoice_id' => $invoice->id,
+                'remaining_amount' => $invoice->remaining_amount
+            ])
+        ]);
+
+        // Retourner les données du paiement pour le modal
+        $response = [
+            'success' => true,
+            'message' => 'Règlement effectué avec succès',
+            'payment_data' => [
+                'invoice_id' => $invoice->id,
+                'client' => $invoice->client,
+                'invoice_number' => str_pad($invoice->id, 7, '0', STR_PAD_LEFT),
+                'total_amount' => $invoice->total,
+                'amount_paid_before' => $invoice->amount_paid - $request->payment_amount,
+                'payment_amount' => $request->payment_amount,
+                'remaining_amount' => $invoice->remaining_amount,
+                'payment_date' => now()->format('d/m/Y H:i:s'),
+                'payment_reference' => 'PAY-' . date('YmdHis')
+            ]
+        ];
+        
+        return response()->json($response);
+
+    } catch (\Exception $e) {
+        return response()->json([
+            'success' => false,
+            'message' => 'Erreur lors du règlement: ' . $e->getMessage()
+        ], 500);
+    }
+});
+
+// Route API pour rechercher les factures impayées
+Route::get('/search-invoices-api', function(\Illuminate\Http\Request $request) {
+    $clientName = $request->input('client');
+    
+    if (!$clientName) {
+        return response()->json(['success' => false, 'message' => 'Nom du client requis']);
+    }
+    
+    $invoices = \App\Models\Invoice::where('client', 'LIKE', '%' . $clientName . '%')
+        ->where('payment_status', '!=', 'paid')
+        ->orderBy('created_at', 'desc')
+        ->get();
+    
+    $invoicesData = $invoices->map(function($invoice) {
+        return [
+            'id' => $invoice->id,
+            'client' => $invoice->client,
+            'total' => $invoice->total,
+            'amount_paid' => $invoice->amount_paid ?? 0,
+            'remaining' => $invoice->remaining_amount ?? ($invoice->total - ($invoice->amount_paid ?? 0)),
+            'created_at' => $invoice->created_at->format('d/m/Y'),
+            'payment_status' => $invoice->payment_status
+        ];
+    });
+    
+    return response()->json([
+        'success' => true,
+        'invoices' => $invoicesData,
+        'count' => $invoicesData->count()
+    ]);
+});
+
+// Route API pour récupérer les magasins
+Route::get('/api/magasins', function() {
+    $magasins = \App\Models\Magasin::select('id', 'nom')->get();
+    return response()->json($magasins);
+});
+
 
 // Routes pour les catégories avec le nouveau contrôleur
 use App\Http\Controllers\CategoryController;
@@ -87,6 +209,9 @@ Route::get('/api/products/references', function() {
     
     return response()->json($references);
 })->name('api.products.references');
+
+// Route pour récupérer les produits par magasin
+Route::get('/products/by-magasin/{magasinId}', [ProductController::class, 'getProductsByMagasin'])->name('products.by-magasin');
 
 // Route de débogage pour voir toutes les références
 Route::get('/debug/references', function() {
@@ -183,7 +308,7 @@ Route::get('invoices', [ProductController::class, 'showInvoices'])->name('invoic
 
 use App\Http\Controllers\InvoiceController;
 
-Route::get('/invoices/{id}', [InvoiceController::class, 'show'])->name('invoices.show');
+// Route déplacée plus bas pour éviter les conflits
 
 use App\Http\Controllers\ClientFournisseurController;
 
@@ -206,6 +331,20 @@ Route::get('/products/exit', [ProductController::class, 'showProductExitForm'])-
 
 use App\Http\Controllers\BilanController;
 
-Route::get('/bilans', [BilanController::class, 'index'])->name('bilans.index');
-Route::post('/bilans', [BilanController::class, 'create'])->name('bilans.create');
-Route::get('/bilans/bilan', [BilanController::class, 'show'])->name('bilans.bilan');
+Route::get('/bilans', [BilanController::class, 'index'])->name('bilans.index')->middleware('auth');
+Route::post('/bilans', [BilanController::class, 'create'])->name('bilans.create')->middleware('auth');
+Route::get('/bilans/bilan', [BilanController::class, 'show'])->name('bilans.bilan')->middleware('auth');
+
+use App\Http\Controllers\MagasinController;
+Route::resource('magasins', MagasinController::class)->middleware('auth');
+
+// Routes pour la recherche et édition de factures
+Route::get('/invoices/search', [InvoiceController::class, 'searchView'])->name('invoices.search-view');
+Route::get('/invoices/search-api', [InvoiceController::class, 'search'])->name('invoices.search');
+Route::get('/invoices/{invoice}/edit-form', [InvoiceController::class, 'editForm'])->name('invoices.edit-form');
+Route::post('/invoices/{invoice}/process-returns', [InvoiceController::class, 'processReturns'])->name('invoices.process-returns');
+Route::put('/invoices/{invoice}/update', [InvoiceController::class, 'updateInvoice'])->name('invoices.update-invoice');
+
+// Route pour afficher une facture spécifique (après les routes spécifiques)
+Route::get('/invoices/{id}', [InvoiceController::class, 'show'])->name('invoices.show');
+

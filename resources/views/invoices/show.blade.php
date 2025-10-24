@@ -1,11 +1,10 @@
 <!-- resources/views/invoices/show.blade.php -->
-@extends('layouts.app')
 <style>
     /* public/css/print.css */
     @media print {
         @page {
             size: A5 portrait;
-            margin: 10mm;
+            margin: 5mm;
         }
         
         /* Masquer l'en-tête et pied de page du navigateur */
@@ -56,20 +55,21 @@
     }
 
     body {
-        font-family: 'Courier New', Courier, monospace;
+        font-family: Arial, sans-serif;
         background-color: #f4f4f4;
         margin: 0;
         padding: 0;
     }
 
     .container {
-        width: 140mm; /* Optimisé pour A5 (148mm) */
-        max-width: 140mm;
-        margin: 10px auto;
-        padding: 15px;
+        width: 148mm; /* Format A5 (148mm) */
+        max-width: 148mm;
+        margin: 5px auto;
+        padding: 8px;
         background-color: #fff;
         border: 1px solid #ddd;
-        border-radius: 8px;
+        border-radius: 4px;
+        min-height: 210mm; /* Hauteur A5 */
     }
 
     h1, h2 {
@@ -77,13 +77,13 @@
     }
 
     h1 {
-        font-size: 1.4em;
-        margin-bottom: 8px;
+        font-size: 1.2em;
+        margin-bottom: 6px;
     }
 
     h2 {
-        font-size: 1.1em;
-        margin-bottom: 8px;
+        font-size: 1em;
+        margin-bottom: 6px;
     }
 
     .invoice-details p {
@@ -142,20 +142,35 @@
     .products-table {
         width: 100%;
         border-collapse: collapse;
-        margin: 8px 0;
-        font-size: 0.8em;
+        margin: 10px 0;
+        font-size: 0.85em;
+        border: 1px solid #000;
+        table-layout: fixed;
     }
 
     .products-table th,
     .products-table td {
-        border: 1px solid #ddd;
-        padding: 6px;
+        border: 1px solid #000;
+        padding: 6px 4px;
         text-align: left;
+        height: 20px;
+    }
+    
+    .products-table tbody tr:last-child td {
+        height: auto;
+        min-height: 20px;
+    }
+    
+    .spacer-row td {
+        height: auto;
+        min-height: 20px;
+        border-bottom: 1px solid #000;
     }
 
     .products-table th {
-        background-color: #f8f9fa;
+        background-color: #f0f0f0;
         font-weight: bold;
+        text-align: center;
     }
 
     .products-table tbody tr:nth-child(even) {
@@ -187,109 +202,146 @@
 
 </style>
 
-@section('content')
 <div class="container">
-    <h1 id="dig">Digit<span id="logo">Group</span></h1>
-    <h2>Facture N°{{ $invoice->id }}</h2>
-
-    <div class="invoice-header" id="cont">
-        <img src="{{ asset('images/omar.jpg') }}" alt="Logo de l'entreprise" width="15%">
-        <h4 id="h4">Détails de la Facture</h4>
+    <!-- Header avec date et lieu -->
+    <div style="text-align: right; margin-bottom: 10px;">
+        <p style="margin: 0; font-size: 0.9em;">Ouaga, le {{ $invoice->created_at->format('d/m/y') }}</p>
+        <p style="margin: 0; font-size: 0.9em;">{{ $invoice->created_at->format('H:i:s') }}</p>
     </div>
-    <div class="invoice-details">
-        <p><strong>Client:</strong> {{ $invoice->client }}</p>
-        @if($invoice->phone)
-            <p><strong>Téléphone:</strong> {{ $invoice->phone }}</p>
-        @endif
-        <hr>
+
+    <!-- Titre principal -->
+    <h1 style="text-align: center; font-size: 1.3em; margin: 10px 0;">BORDEREAU DE LIVRAISON N° {{ str_pad($invoice->id, 7, '0', STR_PAD_LEFT) }}</h1>
+
+    <!-- Informations client et vendeur -->
+    <div style="margin: 10px 0;">
+        <p style="margin: 3px 0; font-size: 0.85em;"><strong>Client:</strong> {{ $invoice->client }}</p>
+        <p style="margin: 3px 0; font-size: 0.85em;"><strong>Vendeur:</strong> DG</p>
+    </div>
         
-        <!-- Affichage en tableau pour tous les types de factures -->
-        <h4>Articles vendus :</h4>
+        <!-- Tableau des produits -->
         <table class="products-table">
             <thead>
                 <tr>
-                    <th>Produit</th>
-                    <th class="text-center">Quantité</th>
-                    <th class="text-right">Prix</th>
-                    <th class="text-right">Total</th>
+                    <th style="width: 8%; text-align: center;">N°</th>
+                    <th style="width: 45%;">Désignation</th>
+                    <th style="width: 15%; text-align: right;">Qté</th>
+                    <th style="width: 16%; text-align: right;">Px unitaire</th>
+                    <th style="width: 16%; text-align: right;">Montant</th>
                 </tr>
             </thead>
             <tbody>
                 @if($invoice->invoiceProducts->count() > 0)
                     <!-- Facture multi-produits avec invoice_products -->
-                    @foreach($invoice->invoiceProducts as $invoiceProduct)
+                    @foreach($invoice->invoiceProducts as $index => $invoiceProduct)
                         <tr>
+                            <td style="text-align: center;">{{ $index + 1 }}</td>
                             <td>{{ $invoiceProduct->product_name }}</td>
-                            <td class="text-center">{{ $invoiceProduct->quantity }}</td>
-                            <td class="text-right">{{ number_format($invoiceProduct->sale_price, 2, ',', ' ') }} FCFA</td>
-                            <td class="text-right">{{ number_format($invoiceProduct->total, 2, ',', ' ') }} FCFA</td>
+                            <td style="text-align: right;">{{ $invoiceProduct->quantity }}</td>
+                            <td style="text-align: right;">{{ number_format($invoiceProduct->sale_price, 0, ',', ' ') }}</td>
+                            <td style="text-align: right;">{{ number_format($invoiceProduct->total, 0, ',', ' ') }} F</td>
                         </tr>
                     @endforeach
+                    
                 @elseif(is_array($invoice->products) && count($invoice->products) > 0)
                     <!-- Facture multi-produits avec products_data -->
-                    @foreach($invoice->products as $product)
+                    @foreach($invoice->products as $index => $product)
                         <tr>
+                            <td style="text-align: center;">{{ $index + 1 }}</td>
                             <td>{{ $product['product']['name'] ?? $product['product_name'] ?? 'N/A' }}</td>
-                            <td class="text-center">{{ $product['quantity'] }}</td>
-                            <td class="text-right">{{ number_format($product['sale_price'], 2, ',', ' ') }} FCFA</td>
-                            <td class="text-right">{{ number_format($product['total'], 2, ',', ' ') }} FCFA</td>
+                            <td style="text-align: right;">{{ $product['quantity'] }}</td>
+                            <td style="text-align: right;">{{ number_format($product['sale_price'], 0, ',', ' ') }}</td>
+                            <td style="text-align: right;">{{ number_format($product['total'], 0, ',', ' ') }} F</td>
                         </tr>
                     @endforeach
+                    
                 @else
                     <!-- Facture simple (ancien format) -->
                     <tr>
+                        <td style="text-align: center;">1</td>
                         <td>{{ $invoice->product_name }}</td>
-                        <td class="text-center">{{ $invoice->quantity }}</td>
-                        <td class="text-right">{{ number_format($invoice->price, 2, ',', ' ') }} FCFA</td>
-                        <td class="text-right">{{ number_format($invoice->total, 2, ',', ' ') }} FCFA</td>
+                        <td style="text-align: right;">{{ $invoice->quantity }}</td>
+                        <td style="text-align: right;">{{ number_format($invoice->price, 0, ',', ' ') }}</td>
+                        <td style="text-align: right;">{{ number_format($invoice->total, 0, ',', ' ') }} F</td>
                     </tr>
+                    
                 @endif
-            </tbody>
-            <tfoot>
-                <tr>
-                    <td colspan="3" class="text-right"><strong>TOTAL GÉNÉRAL :</strong></td>
-                    <td class="text-right"><strong>{{ number_format($invoice->total, 2, ',', ' ') }} FCFA</strong></td>
+                
+                <!-- Ligne qui s'étend pour remplir l'espace restant -->
+                <tr class="spacer-row">
+                    <td style="text-align: center;">&nbsp;</td>
+                    <td>&nbsp;</td>
+                    <td style="text-align: right;">&nbsp;</td>
+                    <td style="text-align: right;">&nbsp;</td>
+                    <td style="text-align: right;">&nbsp;</td>
                 </tr>
-            </tfoot>
+            </tbody>
         </table>
         
-        <hr>
-        
-        <!-- Informations de paiement -->
-        <div class="payment-info" style="margin: 10px 0; padding: 10px; background-color: #f8f9fa; border-radius: 5px;">
-            <h4 style="margin-bottom: 8px; color: #333; font-size: 1em;">Informations de Paiement</h4>
-            <div style="display: flex; justify-content: space-between; margin-bottom: 6px; font-size: 0.9em;">
-                <span><strong>Total de la facture :</strong></span>
-                <span><strong>{{ number_format($invoice->total, 2, ',', ' ') }} FCFA</strong></span>
+        <!-- Section footer comme dans le bordereau -->
+        <div style="margin-top: 15px;">
+            <!-- Section gauche avec BOUTIQUE -->
+            <div style="float: left; width: 50%;">
+                <p style="font-weight: bold; margin: 0; font-size: 0.9em;">BOUTIQUE</p>
+                <p style="margin: 3px 0; font-size: 0.8em;">Arrêtée la présente facture à la somme de:</p>
+                <p style="margin: 3px 0; font-size: 0.8em; font-weight: bold;">{{ numberToWords($invoice->total) }} francs CFA</p>
             </div>
-            <div style="display: flex; justify-content: space-between; margin-bottom: 6px; font-size: 0.9em;">
-                <span><strong>Somme versée :</strong></span>
-                <span style="color: #28a745;"><strong>{{ number_format($invoice->amount_paid ?? 0, 2, ',', ' ') }} FCFA</strong></span>
+            
+            <!-- Section droite avec le tableau de totaux -->
+            <div style="float: right; width: 40%;">
+                <table style="width: 100%; border-collapse: collapse; font-size: 0.8em;">
+                    <tr>
+                        <td style="text-align: left; padding: 2px;"><strong>TOTAL</strong></td>
+                        <td style="text-align: right; padding: 2px;"><strong>{{ number_format($invoice->total, 0, ',', ' ') }} F</strong></td>
+                    </tr>
+                    <tr>
+                        <td style="text-align: left; padding: 2px;">Avance</td>
+                        <td style="text-align: right; padding: 2px;">{{ number_format($invoice->amount_paid ?? 0, 0, ',', ' ') }} F</td>
+                    </tr>
+                    <tr>
+                        <td style="text-align: left; padding: 2px;"><strong>RESTE A PAYER</strong></td>
+                        <td style="text-align: right; padding: 2px;"><strong>{{ number_format($invoice->remaining_amount ?? $invoice->total, 0, ',', ' ') }} F</strong></td>
+                    </tr>
+                </table>
             </div>
-            <div style="display: flex; justify-content: space-between; margin-bottom: 6px; font-size: 0.9em;">
-                <span><strong>Reste à payer :</strong></span>
-                <span style="color: {{ ($invoice->remaining_amount ?? 0) <= 0 ? '#28a745' : '#dc3545' }}; font-weight: bold;">
-                    {{ number_format($invoice->remaining_amount ?? 0, 2, ',', ' ') }} FCFA
-                </span>
-            </div>
+            
+            <!-- Clear float -->
+            <div style="clear: both;"></div>
         </div>
         
-        <hr>
-        <p><strong>Date:</strong> {{ $invoice->created_at->format('d/m/Y H:i:s') }}</p>
-        
-        <!-- Phrase d'arrêt de facture -->
-        <div style="margin-top: 20px; text-align: center; font-size: 1.1em; font-weight: bold;">
-            <p>Arrêtée la présente facture à la somme de: <span style="color: #007bff;">{{ numberToWords($invoice->total) }} francs CFA</span></p>
+        <!-- Signature -->
+        <div style="text-align: center; margin-top: 20px;">
+            <p style="margin: 0; font-size: 0.8em;">Le Service Commercial</p>
         </div>
-    </div>
 
     <button onclick="window.print()" class="btn-primary no-print">Imprimer cette Facture</button>
     <button class="btn-back no-print" onclick="goBack()">Retour</button>
 </div>
-@endsection
 
 <script>
     function goBack() {
         window.history.back();
     }
+    
+    // Calculer la hauteur de la ligne d'espacement pour remplir la page
+    function adjustSpacerRow() {
+        const container = document.querySelector('.container');
+        const table = document.querySelector('.products-table');
+        const spacerRow = document.querySelector('.spacer-row');
+        
+        if (container && table && spacerRow) {
+            const containerHeight = container.offsetHeight;
+            const tableTop = table.offsetTop;
+            const footerHeight = 100; // Estimation de la hauteur du footer
+            
+            const availableHeight = containerHeight - tableTop - footerHeight;
+            const currentTableHeight = table.offsetHeight;
+            const spacerHeight = Math.max(20, availableHeight - currentTableHeight + 20);
+            
+            spacerRow.style.height = spacerHeight + 'px';
+        }
+    }
+    
+    // Ajuster au chargement et au redimensionnement
+    window.addEventListener('load', adjustSpacerRow);
+    window.addEventListener('resize', adjustSpacerRow);
 </script>

@@ -5,7 +5,11 @@
 namespace App\Http\Controllers;
 
 use App\Models\Invoice;
+use App\Models\Product;
+use App\Models\Magasin;
+use App\Models\InvoiceProduct;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class InvoiceController extends Controller
 {
@@ -126,6 +130,210 @@ class InvoiceController extends Controller
         }
 
         return $result;
+    }
+
+    // Afficher la vue de recherche
+    public function searchView()
+    {
+        return view('invoices.search');
+    }
+
+    // Recherche de factures (API)
+    public function search(Request $request)
+    {
+        $query = Invoice::query();
+
+        // Filtre par nom de client
+        if ($request->filled('client')) {
+            $query->where('client', 'like', '%' . $request->client . '%');
+        }
+
+        // Filtre par date
+        if ($request->filled('date')) {
+            $query->whereDate('created_at', $request->date);
+        }
+
+        // Filtre par numéro de facture
+        if ($request->filled('invoice_number')) {
+            $query->where('id', $request->invoice_number);
+        }
+
+        $invoices = $query->orderBy('created_at', 'desc')->get();
+
+        return response()->json($invoices);
+    }
+
+    // Afficher le formulaire d'édition
+    public function editForm($id)
+    {
+        $invoice = Invoice::with('invoiceProducts')->findOrFail($id);
+        $products = Product::with(['category', 'reference'])->get();
+
+        return view('invoices.edit', compact('invoice', 'products'));
+    }
+
+    // Traiter les retours de produits
+    public function processReturns(Request $request, $id)
+    {
+        try {
+            $invoice = Invoice::with('invoiceProducts')->findOrFail($id);
+            $returns = $request->input('returns', []);
+            
+            $totalReturnValue = 0;
+            $returnedProducts = [];
+            
+            foreach ($returns as $return) {
+                $productId = $return['product_id'];
+                $returnQuantity = $return['quantity'];
+                
+                if ($returnQuantity > 0) {
+                    // Trouver le produit dans la facture
+                    $invoiceProduct = $invoice->invoiceProducts->where('product_id', $productId)->first();
+                    
+                    if ($invoiceProduct && $returnQuantity <= $invoiceProduct->quantity) {
+                        // Remettre le produit en stock
+                        $product = Product::find($productId);
+                        if ($product) {
+                            $product->quantity += $returnQuantity;
+                            $product->save();
+                            
+                            $returnValue = $returnQuantity * $invoiceProduct->sale_price;
+                            $totalReturnValue += $returnValue;
+                            
+                            $returnedProducts[] = [
+                                'name' => $product->name,
+                                'quantity' => $returnQuantity,
+                                'value' => $returnValue
+                            ];
+                            
+                            // Mettre à jour la quantité dans la facture
+                            $invoiceProduct->quantity -= $returnQuantity;
+                            $invoiceProduct->save();
+                        }
+                    }
+                }
+            }
+            
+            // Mettre à jour le total de la facture
+            $invoice->total -= $totalReturnValue;
+            $invoice->remaining_amount = max(0, $invoice->remaining_amount - $totalReturnValue);
+            
+            // Recalculer le total à partir des produits restants
+            $newTotal = 0;
+            foreach ($invoice->invoiceProducts as $invoiceProduct) {
+                $newTotal += $invoiceProduct->quantity * $invoiceProduct->sale_price;
+            }
+            $invoice->total = $newTotal;
+            
+            // Ajuster le montant payé si nécessaire
+            if ($invoice->amount_paid > $invoice->total) {
+                $invoice->amount_paid = $invoice->total;
+            }
+            
+            // Recalculer le reliquat
+            $invoice->remaining_amount = max(0, $invoice->total - $invoice->amount_paid);
+            
+            $invoice->save();
+            
+            return response()->json([
+                'success' => true,
+                'message' => 'Retours traités avec succès',
+                'data' => [
+                    'total_return_value' => $totalReturnValue,
+                    'returned_products' => $returnedProducts,
+                    'new_invoice_total' => $invoice->total
+                ]
+            ]);
+            
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Erreur lors du traitement des retours: ' . $e->getMessage()
+            ], 500);
+        }
+    }
+
+    // Mettre à jour une facture
+    public function updateInvoice(Request $request, $id)
+    {
+        try {
+            $request->validate([
+                'client' => 'required|string|max:255',
+                'phone' => 'nullable|string|max:20',
+                'amount_paid' => 'required|numeric|min:0',
+                'remaining_amount' => 'required|numeric|min:0',
+                'products' => 'required|array|min:1',
+                'products.*.product_id' => 'required|exists:products,id',
+                'products.*.quantity' => 'required|integer|min:1',
+                'products.*.price' => 'required|numeric|min:0'
+            ]);
+
+            DB::beginTransaction();
+
+            $invoice = Invoice::findOrFail($id);
+            
+            // Calculer le nouveau total
+            $newTotal = collect($request->products)->sum(function($product) {
+                return $product['quantity'] * $product['price'];
+            });
+
+            // Mettre à jour la facture
+            $invoice->update([
+                'client' => $request->client,
+                'phone' => $request->phone,
+                'total' => $newTotal,
+                'amount_paid' => $request->amount_paid,
+                'remaining_amount' => $request->remaining_amount,
+                'payment_status' => $request->remaining_amount > 0 ? 'partial' : 'paid'
+            ]);
+
+            // Supprimer les anciens produits
+            InvoiceProduct::where('invoice_id', $invoice->id)->delete();
+
+            // Ajouter les nouveaux produits
+            foreach ($request->products as $productData) {
+                $product = Product::findOrFail($productData['product_id']);
+                
+                InvoiceProduct::create([
+                    'invoice_id' => $invoice->id,
+                    'product_id' => $product->id,
+                    'product_name' => $product->name,
+                    'quantity' => $productData['quantity'],
+                    'purchase_price' => $product->price,
+                    'sale_price' => $productData['price'],
+                    'total' => $productData['quantity'] * $productData['price']
+                ]);
+
+                // Mettre à jour le stock
+                if (isset($productData['isExisting']) && $productData['isExisting']) {
+                    // Produit existant - pas de changement de stock
+                    continue;
+                } else {
+                    // Nouveau produit - décrémenter le stock
+                    $product->decrement('quantity', $productData['quantity']);
+                }
+            }
+
+            DB::commit();
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Facture mise à jour avec succès',
+                'invoice' => $invoice
+            ]);
+
+        } catch (\Exception $e) {
+            DB::rollBack();
+            \Log::error('Erreur lors de la mise à jour de la facture', [
+                'error' => $e->getMessage(),
+                'trace' => $e->getTraceAsString()
+            ]);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Erreur lors de la mise à jour: ' . $e->getMessage()
+            ], 500);
+        }
     }
 }
 

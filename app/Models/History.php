@@ -9,7 +9,7 @@ class History extends Model
     use HasFactory;
 
     protected $fillable = [
-        'product_name', 'type', 'quantity', 'user_name'
+        'product_name', 'type', 'quantity', 'user_name', 'details'
     ];
 
     public function product()

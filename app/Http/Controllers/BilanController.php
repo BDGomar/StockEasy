@@ -30,17 +30,17 @@ class BilanController extends Controller
         $existingBilan = Bilan::whereDate('date', Carbon::today())->first();
         if ($existingBilan) {
             if(Auth::user()->role === 'Admin'){
-                return redirect()->route('dashboard')->with('success', 'Nouveau bilan créé avec succès.');
+                return redirect()->route('dashboard')->with('error', 'Un bilan existe déjà pour aujourd\'hui.');
             }
             elseif(Auth::user()->role === 'Vendeur'){
-                return redirect()->route('vendeur.dasboard')->with('success', 'Nouveau bilan créé avec succès.');
+                return redirect()->route('vendeur.dashboard')->with('error', 'Un bilan existe déjà pour aujourd\'hui.');
             }
             else{
-                return redirect()->route('gestionnaire.dashboard')->with('success', 'Produit mis à jour avec');
+                return redirect()->route('gestionnaire.dashboard')->with('error', 'Un bilan existe déjà pour aujourd\'hui.');
             }
-              }
+        }
         // Calcule la somme totale des encaissements de la journée
-        $total = Invoice::whereDate('created_at', Carbon::today())->sum('total');
+        $total = Invoice::whereDate('created_at', Carbon::today())->sum('amount_paid');
         $userName = Auth::user()->name;
 
         // Crée un nouveau bilan
@@ -54,10 +54,10 @@ class BilanController extends Controller
             return redirect()->route('dashboard')->with('success', 'Nouveau bilan créé avec succès.');
         }
         elseif(Auth::user()->role === 'Vendeur'){
-            return redirect()->route('vendeur.dasboard')->with('success', 'Nouveau bilan créé avec succès.');
+            return redirect()->route('vendeur.dashboard')->with('success', 'Nouveau bilan créé avec succès.');
         }
         else{
-            return redirect()->route('gestionnaire.dashboard')->with('success', 'Produit mis à jour avec');
+            return redirect()->route('gestionnaire.dashboard')->with('success', 'Nouveau bilan créé avec succès.');
         }
     }
 }

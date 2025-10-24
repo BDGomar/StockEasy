@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Désactivation PWA EasyStock</title>
+    <style>
+        body { 
+            font-family: Arial, sans-serif; 
+            padding: 40px; 
+            text-align: center; 
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            min-height: 100vh;
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+        .container {
+            background: rgba(255,255,255,0.1);
+            padding: 40px;
+            border-radius: 20px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255,255,255,0.2);
+            max-width: 600px;
+            margin: 0 auto;
+        }
+        .success { color: #4CAF50; font-weight: bold; }
+        .error { color: #f44336; font-weight: bold; }
+        .info { color: #2196F3; font-weight: bold; }
+        .btn {
+            background: linear-gradient(45deg, #ff6b35, #ff8c42);
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            border-radius: 25px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            margin: 10px;
+            transition: all 0.3s ease;
+        }
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(255, 107, 53, 0.4);
+        }
+        .step {
+            background: rgba(255,255,255,0.1);
+            padding: 20px;
+            margin: 15px 0;
+            border-radius: 10px;
+            border-left: 4px solid #ff6b35;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔧 Désactivation PWA EasyStock</h1>
+        <div id="status">
+            <div class="step">
+                <h3>Étape 1 : Suppression des Service Workers</h3>
+                <div id="sw-status">En cours...</div>
+            </div>
+            <div class="step">
+                <h3>Étape 2 : Nettoyage du cache</h3>
+                <div id="cache-status">En attente...</div>
+            </div>
+            <div class="step">
+                <h3>Étape 3 : Test de connexion</h3>
+                <div id="test-status">En attente...</div>
+            </div>
+        </div>
+        
+        <div id="actions" style="display: none;">
+            <button class="btn" onclick="testLogin()">Tester la connexion</button>
+            <button class="btn" onclick="goToLogin()">Aller à la page de login</button>
+        </div>
+    </div>
+    
+    <script>
+        let step = 1;
+        
+        async function disablePWA() {
+            // Étape 1: Supprimer tous les service workers
+            if ('serviceWorker' in navigator) {
+                try {
+                    const registrations = await navigator.serviceWorker.getRegistrations();
+                    if (registrations.length === 0) {
+                        document.getElementById('sw-status').innerHTML = '<span class="info">Aucun Service Worker trouvé</span>';
+                    } else {
+                        for (let registration of registrations) {
+                            await registration.unregister();
+                        }
+                        document.getElementById('sw-status').innerHTML = '<span class="success">✅ Service Workers supprimés (' + registrations.length + ' trouvés)</span>';
+                    }
+                } catch (error) {
+                    document.getElementById('sw-status').innerHTML = '<span class="error">❌ Erreur: ' + error.message + '</span>';
+                }
+            } else {
+                document.getElementById('sw-status').innerHTML = '<span class="info">Service Worker non supporté</span>';
+            }
+            
+            // Étape 2: Nettoyer le cache
+            step = 2;
+            document.getElementById('cache-status').innerHTML = 'Nettoyage en cours...';
+            
+            if ('caches' in window) {
+                try {
+                    const cacheNames = await caches.keys();
+                    for (let cacheName of cacheNames) {
+                        await caches.delete(cacheName);
+                    }
+                    document.getElementById('cache-status').innerHTML = '<span class="success">✅ Cache nettoyé (' + cacheNames.length + ' caches supprimés)</span>';
+                } catch (error) {
+                    document.getElementById('cache-status').innerHTML = '<span class="error">❌ Erreur cache: ' + error.message + '</span>';
+                }
+            } else {
+                document.getElementById('cache-status').innerHTML = '<span class="info">Cache API non supporté</span>';
+            }
+            
+            // Étape 3: Afficher les actions
+            step = 3;
+            document.getElementById('test-status').innerHTML = '<span class="success">✅ PWA désactivée avec succès !</span>';
+            document.getElementById('actions').style.display = 'block';
+        }
+        
+        function testLogin() {
+            document.getElementById('test-status').innerHTML = '<span class="info">Test en cours...</span>';
+            fetch('/login', {
+                method: 'GET',
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest'
+                }
+            })
+            .then(response => {
+                if (response.ok) {
+                    document.getElementById('test-status').innerHTML = '<span class="success">✅ Page de login accessible</span>';
+                } else {
+                    document.getElementById('test-status').innerHTML = '<span class="error">❌ Erreur: ' + response.status + '</span>';
+                }
+            })
+            .catch(error => {
+                document.getElementById('test-status').innerHTML = '<span class="error">❌ Erreur: ' + error.message + '</span>';
+            });
+        }
+        
+        function goToLogin() {
+            window.location.href = '/login';
+        }
+        
+        // Démarrer automatiquement
+        window.addEventListener('load', disablePWA);
+    </script>
+</body>
+</html>
+

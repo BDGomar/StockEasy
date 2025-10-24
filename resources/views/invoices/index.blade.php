@@ -58,10 +58,14 @@
         <button onclick="window.printInvoicesTable()" class="btn btn-success no-print" style="padding: 10px 20px; font-size: 14px; border-radius: 6px; min-width: 120px;">Imprimer le tableau</button>
     </div>
 
-    <!-- Filtre par date -->
+    <!-- Filtres -->
     <div class="mb-4" style="background-color: #f8f9fa; padding: 20px; border-radius: 8px; border: 1px solid #dee2e6;">
-        <h5 style="margin-bottom: 15px; color: #495057;">Filtrer par date</h5>
-        <form id="dateFilterForm" style="display: flex; gap: 15px; align-items: end; flex-wrap: wrap;">
+        <h5 style="margin-bottom: 15px; color: #495057;">Anciennes factures</h5>
+        <form id="filterForm" style="display: flex; gap: 15px; align-items: end; flex-wrap: wrap;">
+            <div style="display: flex; flex-direction: column; min-width: 150px;">
+                <label for="clientFilter" style="font-weight: 500; margin-bottom: 5px; color: #495057;">Client</label>
+                <input type="text" id="clientFilter" class="form-control" placeholder="Rechercher un client..." style="padding: 8px; border: 1px solid #ced4da; border-radius: 4px;">
+            </div>
             <div style="display: flex; flex-direction: column; min-width: 150px;">
                 <label for="startDate" style="font-weight: 500; margin-bottom: 5px; color: #495057;">Date de début</label>
                 <input type="date" id="startDate" class="form-control" style="padding: 8px; border: 1px solid #ced4da; border-radius: 4px;">
@@ -71,10 +75,10 @@
                 <input type="date" id="endDate" class="form-control" style="padding: 8px; border: 1px solid #ced4da; border-radius: 4px;">
             </div>
             <div style="display: flex; gap: 10px;">
-                <button type="button" onclick="window.applyDateFilter()" class="btn btn-info" style="padding: 8px 16px; font-size: 14px; border-radius: 4px;">
+                <button type="button" onclick="if(typeof window.applyFilters === 'function') window.applyFilters();" class="btn btn-info" style="padding: 8px 16px; font-size: 14px; border-radius: 4px;">
                     <i class="fas fa-filter"></i> Filtrer
                 </button>
-                <button type="button" onclick="window.clearDateFilter()" class="btn btn-secondary" style="padding: 8px 16px; font-size: 14px; border-radius: 4px;">
+                <button type="button" onclick="if(typeof window.clearFilters === 'function') window.clearFilters();" class="btn btn-secondary" style="padding: 8px 16px; font-size: 14px; border-radius: 4px;">
                     <i class="fas fa-times"></i> Effacer
                 </button>
             </div>
@@ -100,7 +104,7 @@
                 </thead>
                 <tbody>
                     @foreach($invoices as $invoice)
-                        <tr>
+                        <tr onclick="window.location.href='{{ route('invoices.show', $invoice->id) }}'" style="cursor: pointer;" onmouseover="this.style.backgroundColor='#f8f9fa'" onmouseout="this.style.backgroundColor=''">
                             <td>{{ $invoice->product_name }}</td>
                             <td>{{ $invoice->client }}</td>
                             <td>{{ $invoice->quantity }}</td>
@@ -118,4 +122,16 @@
     function goBack() {
         window.history.back();
     }
+
+    // Filtrage en temps réel pour le champ client
+    document.addEventListener('DOMContentLoaded', function() {
+        const clientFilter = document.getElementById('clientFilter');
+        if (clientFilter) {
+            clientFilter.addEventListener('input', function() {
+                if (typeof window.applyFilters === 'function') {
+                    window.applyFilters();
+                }
+            });
+        }
+    });
 </script>

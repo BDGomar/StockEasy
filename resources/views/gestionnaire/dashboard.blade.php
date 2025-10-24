@@ -124,8 +124,9 @@
             flex-direction: row; /* Disposition en ligne pour les groupes de boutons */
             height: auto; /* Hauteur automatique pour s'adapter au contenu */
             margin-left: 5px !important;
-            gap: 0.5rem; /* Espacement réduit entre les groupes */
+            gap: 0.8rem; /* Espacement augmenté entre les groupes */
             flex-wrap: wrap; /* Permet le retour à la ligne si nécessaire */
+            justify-content: space-between; /* Répartit l'espace entre les groupes */
         }
         #gauche{
             background: rgba(55, 55, 55);
@@ -135,9 +136,10 @@
         .button-group {
             display: flex;
             flex-direction: column;
-            gap: 0.5rem;
+            gap: 0.8rem; /* Espacement augmenté entre les boutons */
             flex: 1; /* Chaque groupe prend une largeur égale */
             min-width: 0; /* Permet la réduction de largeur */
+            margin-bottom: 0.5rem; /* Espacement en bas de chaque groupe */
         }
 
         /* Style pour les boutons carrés */
@@ -146,18 +148,18 @@
             flex-direction: column;
             align-items: center;
             justify-content: center;
-            width: 80px; /* Largeur réduite du bouton */
-            height: 80px; /* Hauteur réduite du bouton */
+            width: 75px; /* Largeur légèrement réduite pour plus d'espace */
+            height: 75px; /* Hauteur légèrement réduite pour plus d'espace */
             background-color: #f1f3f5; /* Couleur de fond du bouton */
             color: #fffefe; /* Couleur du texte */
             border: none;
             border-radius: 8px; /* Bordure arrondie si désiré */
-            font-size: 0.8rem; /* Taille du texte réduite */
+            font-size: 0.75rem; /* Taille du texte légèrement réduite */
             font-weight: bold;
             text-align: center;
-            padding: 5px;
+            padding: 4px; /* Padding réduit */
             transition: background-color 0.5s, transform 0.9s; /* Transition pour l'effet au survol */
-            margin-bottom: 5px; /* Espacement entre les boutons */
+            margin-bottom: 0; /* Supprime la marge bottom car gap s'en charge */
         }
 
         /* Style pour les icônes */
@@ -250,8 +252,59 @@
 #gauche{
     background-color: rgba(234, 241, 241, 0.978) !important;
 }
-    #main-content{
+        #main-content{
     background-color: rgb(5, 57, 78) ;
+}
+
+/* Amélioration pour les écrans plus petits */
+@media (max-width: 1200px) {
+    .sidebar {
+        width: 180px; /* Réduire légèrement la sidebar */
+    }
+    
+    .main-content {
+        margin-left: 180px;
+        width: calc(100% - 180px);
+    }
+    
+    .btn-square {
+        width: 70px; /* Boutons encore plus petits */
+        height: 70px;
+        font-size: 0.7rem;
+    }
+    
+    .button-container {
+        gap: 0.6rem; /* Espacement réduit entre les groupes */
+    }
+    
+    .button-group {
+        gap: 0.6rem; /* Espacement réduit entre les boutons */
+    }
+}
+
+@media (max-width: 1000px) {
+    .sidebar {
+        width: 160px; /* Sidebar encore plus petite */
+    }
+    
+    .main-content {
+        margin-left: 160px;
+        width: calc(100% - 160px);
+    }
+    
+    .btn-square {
+        width: 65px; /* Boutons très compacts */
+        height: 65px;
+        font-size: 0.65rem;
+    }
+    
+    .button-container {
+        gap: 0.4rem;
+    }
+    
+    .button-group {
+        gap: 0.4rem;
+    }
 }
 
 /* Styles minimaux pour le dashboard - pas de forçage */

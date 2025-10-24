@@ -9,6 +9,10 @@ class EasyStockPWA {
     async init() {
         console.log('[PWA] Initialisation de EasyStock PWA...');
         
+        // Service Worker temporairement désactivé pour éviter les problèmes CSRF
+        console.log('[PWA] Service Worker désactivé temporairement');
+        return;
+        
         // Vérifier la compatibilité
         if (!this.isServiceWorkerSupported()) {
             console.log('[PWA] Service Worker non supporté par ce navigateur');

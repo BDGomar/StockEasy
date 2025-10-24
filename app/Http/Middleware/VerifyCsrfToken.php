@@ -12,6 +12,11 @@ class VerifyCsrfToken extends Middleware
      * @var array<int, string>
      */
     protected $except = [
-        //
+        'api/credit-payment',
+        '/api/credit-payment',
+        'credit-payment/process',
+        '/credit-payment/process',
+        'payment/credit',
+        '/payment/credit'
     ];
 }

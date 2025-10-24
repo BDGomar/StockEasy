@@ -113,6 +113,7 @@
     <script src="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/js/bootstrap.min.js"></script>
     
     <!-- PWA Script -->
-    <script src="{{ asset('js/pwa.js') }}"></script>
+    <!-- PWA temporairement désactivé pour éviter les problèmes CSRF -->
+    <!-- <script src="{{ asset('js/pwa.js') }}"></script> -->
 </body>
 </html>
