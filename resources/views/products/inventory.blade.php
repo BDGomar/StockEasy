@@ -318,7 +318,7 @@
                         @endif
                         @foreach($pageProducts as $product)
                             <tr class="data-row">
-                                <td class="reference-col">{{ $product->reference->reference ?? 'N/A' }}</td>
+                                <td class="reference-col">{{ $product->reference ? $product->reference->reference : ($product->reference_id ? 'REF-' . $product->reference_id : 'N/A') }}</td>
                                 <td class="designation-col">{{ $product->name }}</td>
                                 <td class="quantity-col">{{ $product->quantity }}</td>
                                 <td class="unit-price-col">{{ number_format($product->price, 0, ',', ' ') }}</td>

@@ -22,6 +22,16 @@ class Product extends Model
     {
         return $this->belongsTo(Reference::class, 'reference_id', 'id');
     }
+    
+    // Méthode pour obtenir la référence directement
+    public function getReferenceAttribute()
+    {
+        if (!$this->reference_id) {
+            return null;
+        }
+        
+        return \App\Models\Reference::find($this->reference_id);
+    }
 
     public function magasin()
     {

@@ -510,13 +510,24 @@ public function decrement(Request $request)
         $magasinId = $request->input('magasin_id');
         $magasins = Magasin::all();
         
-        $query = Product::with(['category', 'reference', 'magasin']);
+        $query = Product::with(['category', 'magasin']);
         
         if ($magasinId) {
             $query->where('magasin_id', $magasinId);
         }
         
         $products = $query->orderBy('name')->get();
+        
+        // Charger les références de manière optimisée
+        $referenceIds = $products->pluck('reference_id')->filter()->unique();
+        $references = \App\Models\Reference::whereIn('id', $referenceIds)->get()->keyBy('id');
+        
+        // Ajouter les références aux produits
+        $products->each(function($product) use ($references) {
+            if ($product->reference_id && isset($references[$product->reference_id])) {
+                $product->setRelation('reference', $references[$product->reference_id]);
+            }
+        });
         
         // Calculer les totaux
         $totalProducts = $products->count();
