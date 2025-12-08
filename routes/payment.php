@@ -36,6 +36,36 @@ Route::post('/payment/credit', function(\Illuminate\Http\Request $request) {
         
         $invoice->save();
 
+        // Créer un enregistrement de règlement de facture
+        try {
+            \Log::info('Tentative de création de règlement de facture (Payment route)', [
+                'invoice_id' => $invoice->id,
+                'amount' => $request->payment_amount,
+                'remaining_amount' => $invoice->remaining_amount,
+                'user_name' => auth()->user()->name ?? 'Système',
+            ]);
+            
+            $reglement = \App\Models\ReglementFacture::create([
+                'invoice_id' => $invoice->id,
+                'amount' => $request->payment_amount,
+                'remaining_amount' => $invoice->remaining_amount,
+                'user_name' => auth()->user()->name ?? 'Système',
+                'description' => 'Règlement de crédit - Facture #' . $invoice->id,
+            ]);
+            
+            \Log::info('Règlement de facture créé avec succès (Payment route)', [
+                'reglement_id' => $reglement->id,
+                'invoice_id' => $reglement->invoice_id,
+            ]);
+        } catch (\Exception $e) {
+            \Log::error('Erreur lors de la création du règlement de facture (Payment)', [
+                'error' => $e->getMessage(),
+                'trace' => $e->getTraceAsString(),
+                'invoice_id' => $invoice->id,
+                'amount' => $request->payment_amount,
+            ]);
+        }
+
         // Retourner les données du paiement pour le modal
         $response = [
             'success' => true,

@@ -26,6 +26,12 @@ class Invoice extends Model
         return $this->hasMany(InvoiceProduct::class);
     }
 
+    // Relation avec les règlements de facture
+    public function reglementFactures()
+    {
+        return $this->hasMany(ReglementFacture::class);
+    }
+
     // Accessor pour obtenir les produits formatés (compatibilité)
     public function getProductsAttribute()
     {

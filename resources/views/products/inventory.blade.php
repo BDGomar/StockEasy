@@ -275,7 +275,7 @@
 
                 <!-- En-tête de page -->
                 <div class="header" style="border: 1px solid #000; height: 2cm !important;">
-                    <div class="company-name">ENERGIE KOANDA</div>
+                    <div class="company-name">MECANIC PHONE</div>
                     <div class="inventory-title">Inventaire: {{ $magasinId ? $magasins->where('id', $magasinId)->first()->nom ?? 'Magasin sélectionné' : 'Tous les magasins' }}</div>
                     <div class="inventory-date">Au {{ now()->format('d/m/y') }}</div>
                     <div class="account-type">Tenue de compte : FCFA</div>

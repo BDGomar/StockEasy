@@ -94,10 +94,8 @@
             <table class="table table-striped table-bordered table-hover" id="table">
                 <thead class="thead-dark">
                     <tr>
-                        <th>Produit</th>
                         <th>Client</th>
-                        <th>Quantité</th>
-                        <th>Prix unitaire</th>
+                        
                         <th>Total</th>
                         <th>Date</th>
                     </tr>
@@ -105,10 +103,7 @@
                 <tbody>
                     @foreach($invoices as $invoice)
                         <tr onclick="window.location.href='{{ route('invoices.show', $invoice->id) }}'" style="cursor: pointer;" onmouseover="this.style.backgroundColor='#f8f9fa'" onmouseout="this.style.backgroundColor=''">
-                            <td>{{ $invoice->product_name }}</td>
                             <td>{{ $invoice->client }}</td>
-                            <td>{{ $invoice->quantity }}</td>
-                            <td>{{ number_format($invoice->price, 2, ',', ' ') }} fcfa</td>
                             <td>{{ number_format($invoice->total, 2, ',', ' ') }} fcfa</td>
                             <td>{{ $invoice->created_at->format('d/m/Y H:i:s') }}</td>
                         </tr>

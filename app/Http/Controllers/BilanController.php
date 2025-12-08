@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use App\Models\Bilan;
 use App\Models\Invoice;
+use App\Models\ReglementFacture;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Auth;
 
@@ -24,6 +25,61 @@ class BilanController extends Controller
         return view('bilans.bilan', compact('bilans'));
     }
 
+    /**
+     * Afficher les détails d'un bilan (factures et règlements du jour)
+     */
+    public function showDetails($id)
+    {
+        $bilan = Bilan::findOrFail($id);
+        $bilanDate = Carbon::parse($bilan->date)->format('Y-m-d');
+        
+        // Récupérer les factures créées ce jour-là
+        $factures = Invoice::whereDate('created_at', $bilanDate)
+            ->where('amount_paid', '>', 0)
+            ->orderBy('created_at', 'asc')
+            ->get()
+            ->map(function($invoice) {
+                return [
+                    'type' => 'facture',
+                    'libelle' => 'Facture #' . str_pad($invoice->id, 7, '0', STR_PAD_LEFT) . ' - ' . $invoice->client,
+                    'montant' => $invoice->amount_paid,
+                    'date' => $invoice->created_at->format('d/m/Y H:i:s'),
+                    'client' => $invoice->client,
+                ];
+            });
+        
+        // Récupérer les règlements de crédit effectués ce jour-là
+        $reglements = ReglementFacture::whereDate('created_at', $bilanDate)
+            ->with('invoice')
+            ->orderBy('created_at', 'asc')
+            ->get()
+            ->map(function($reglement) {
+                return [
+                    'type' => 'reglement',
+                    'libelle' => $reglement->description ?? ('Règlement crédit - Facture #' . str_pad($reglement->invoice_id, 7, '0', STR_PAD_LEFT)),
+                    'montant' => $reglement->amount,
+                    'date' => $reglement->created_at->format('d/m/Y H:i:s'),
+                    'client' => $reglement->invoice->client ?? 'N/A',
+                ];
+            });
+        
+        // Fusionner et trier par date
+        $entrees = $factures->concat($reglements)->sortBy('date')->values();
+        
+        return response()->json([
+            'success' => true,
+            'bilan' => [
+                'id' => $bilan->id,
+                'date' => Carbon::parse($bilan->date)->format('d/m/Y'),
+                'montant_total' => $bilan->montant,
+                'user_name' => $bilan->user_name,
+            ],
+            'entrees' => $entrees,
+            'total_factures' => $factures->sum('montant'),
+            'total_reglements' => $reglements->sum('montant'),
+        ]);
+    }
+
 
     public function create()
     {
@@ -40,7 +96,15 @@ class BilanController extends Controller
             }
         }
         // Calcule la somme totale des encaissements de la journée
-        $total = Invoice::whereDate('created_at', Carbon::today())->sum('amount_paid');
+        // 1. Montants payés des factures créées aujourd'hui
+        $totalFactures = Invoice::whereDate('created_at', Carbon::today())->sum('amount_paid');
+        
+        // 2. Montants des règlements de factures (règlements de crédit) effectués aujourd'hui
+        $totalReglements = ReglementFacture::whereDate('created_at', Carbon::today())->sum('amount');
+        
+        // Total = factures du jour + règlements de crédit du jour
+        $total = $totalFactures + $totalReglements;
+        
         $userName = Auth::user()->name;
 
         // Crée un nouveau bilan

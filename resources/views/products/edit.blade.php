@@ -77,7 +77,7 @@
             
         <div class="vb-actions" style="display:flex; gap:8px;">
             <button type="submit">Mettre à jour</button>
-            <a href="{{ route('products.index') }}">Annuler</a>
+            <a href="{{ route('dashboard') }}?tab=stock">Annuler</a>
         </div>
     </form>
 </div>

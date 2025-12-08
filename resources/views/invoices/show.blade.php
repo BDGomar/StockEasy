@@ -202,20 +202,21 @@
 
 </style>
 
-<div class="container">
-    <!-- Header avec date et lieu -->
-    <div style="text-align: right; margin-bottom: 10px;">
-        <p style="margin: 0; font-size: 0.9em;">Ouaga, le {{ $invoice->created_at->format('d/m/y') }}</p>
-        <p style="margin: 0; font-size: 0.9em;">{{ $invoice->created_at->format('H:i:s') }}</p>
-    </div>
+<div class="container" style='margin-top: 20px;'>
 
     <!-- Titre principal -->
     <h1 style="text-align: center; font-size: 1.3em; margin: 10px 0;">BORDEREAU DE LIVRAISON N° {{ str_pad($invoice->id, 7, '0', STR_PAD_LEFT) }}</h1>
 
     <!-- Informations client et vendeur -->
-    <div style="margin: 10px 0;">
-        <p style="margin: 3px 0; font-size: 0.85em;"><strong>Client:</strong> {{ $invoice->client }}</p>
-        <p style="margin: 3px 0; font-size: 0.85em;"><strong>Vendeur:</strong> DG</p>
+    <div style="display: flex; justify-content: space-between; align-items: flex-start; margin: 10px 0; margin-bottom: 10px;">
+        <div>
+            <p style="margin: 3px 0; font-size: 0.85em;"><strong>Client:</strong> {{ $invoice->client }}</p>
+            <p style="margin: 3px 0; font-size: 0.85em;"><strong>Vendeur:</strong> DG</p>
+        </div>
+        <div style="text-align: right;">
+            <p style="margin: 0; font-size: 0.9em;">Ouaga, le {{ $invoice->created_at->format('d/m/y') }}</p>
+            <p style="margin: 0; font-size: 0.9em;">{{ $invoice->created_at->format('H:i:s') }}</p>
+        </div>
     </div>
         
         <!-- Tableau des produits -->
@@ -288,7 +289,7 @@
             
             <!-- Section droite avec le tableau de totaux -->
             <div style="float: right; width: 40%;">
-                <table style="width: 100%; border-collapse: collapse; font-size: 0.8em;">
+                <table style="width: 100%; border-collapse: collapse; font-size: 0.8em;" border="1">
                     <tr>
                         <td style="text-align: left; padding: 2px;"><strong>TOTAL</strong></td>
                         <td style="text-align: right; padding: 2px;"><strong>{{ number_format($invoice->total, 0, ',', ' ') }} F</strong></td>
@@ -331,7 +332,7 @@
         if (container && table && spacerRow) {
             const containerHeight = container.offsetHeight;
             const tableTop = table.offsetTop;
-            const footerHeight = 100; // Estimation de la hauteur du footer
+            const footerHeight = 170; // Estimation de la hauteur du footer
             
             const availableHeight = containerHeight - tableTop - footerHeight;
             const currentTableHeight = table.offsetHeight;

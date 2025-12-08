@@ -58,7 +58,21 @@ Route::post('/credit-payment', function(\Illuminate\Http\Request $request) {
         
         $invoice->save();
 
-        // Historique temporairement désactivé pour éviter les erreurs de base de données
+        // Créer un enregistrement de règlement de facture
+        try {
+            \App\Models\ReglementFacture::create([
+                'invoice_id' => $invoice->id,
+                'amount' => $request->payment_amount,
+                'remaining_amount' => $invoice->remaining_amount,
+                'user_name' => auth()->user()->name ?? 'Système',
+                'description' => 'Règlement de crédit - Facture #' . $invoice->id,
+            ]);
+        } catch (\Exception $e) {
+            \Log::error('Erreur lors de la création du règlement de facture (API)', [
+                'error' => $e->getMessage(),
+                'invoice_id' => $invoice->id,
+            ]);
+        }
 
         // Retourner les données du paiement pour le modal
         $response = [

@@ -46,11 +46,13 @@
                     <i class="fas fa-plus"></i> Ajouter un produit
                 </button>
             </div>
+            @if(Auth::user()->role === 'Admin' || Auth::user()->role === 'Gestionnaire de Stock')
             <div class="vb-field">
                 <button onclick="openTransferModal()" class="btn-primary">
                     <i class="fas fa-exchange-alt"></i> Transfert de stock
                 </button>
             </div>
+            @endif
             <div class="vb-field">
                 <button class="btn-export print" onclick="window.printTable()">
                     <i class="fas fa-print"></i> Imprimer
@@ -87,11 +89,9 @@
                        <th style="width: 12%;">
                            <i class="fas fa-dollar-sign"></i> Pr.Total
                        </th>
-                       {{-- @if(Auth::user()->role === 'Admin' || Auth::user()->role === 'Gestionnaire de Stock')
-                       <th style="width: 26%;">
-                           <i class="fas fa-cogs"></i> Actions
+                       <th style="width: 10%;">
+                           <i class="fas fa-edit"></i> Modifier
                        </th>
-                       @endif --}}
                    </tr>
                </thead>
                <tbody>
@@ -120,33 +120,19 @@
                            </td>
                            <td>
                                <strong>{{ number_format($product->price * $product->quantity, 0) }} CFA</strong>
-
                            </td>
-                           {{-- @if(Auth::user()->role === 'Admin' || Auth::user()->role === 'Gestionnaire de Stock')
                            <td>
-                               <div style="display: flex; gap: 8px; align-items: center; flex-wrap: nowrap;">
-                                   <a href="{{ route('products.edit', $product->id) }}" 
-                                      class="btn-warning" 
-                                      title="Modifier">
-                                       <i class="fas fa-edit"></i> Modifier
-                                   </a>
-                                   <form action="{{ route('products.destroy', $product->id) }}" method="POST" style="display: inline-block; margin: 0;">
-                                       @csrf
-                                       @method('DELETE')
-                                       <button type="submit" 
-                                               class="btn-danger" 
-                                               onclick="return confirm('Êtes-vous sûr de vouloir supprimer ce produit ?')"
-                                               title="Supprimer">
-                                           <i class="fas fa-trash"></i> Supprimer
-                                       </button>
-                                   </form>
-                               </div>
+                               <a href="{{ route('products.edit', $product->id) }}" 
+                                  class="btn-warning" 
+                                  title="Modifier"
+                                  style="display: inline-block; text-align: center; padding: 6px 12px;">
+                                   <i class="fas fa-edit"></i> Modifier
+                               </a>
                            </td>
-                           @endif --}}
                        </tr>
                    @empty
                        <tr>
-                           <td colspan="5" class="text-center">
+                           <td colspan="6" class="text-center">
                                Aucun produit trouvé
                            </td>
                        </tr>
@@ -158,9 +144,9 @@
     </div>
 
     <!-- Scripts simples -->
-    <script src="https://code.jquery.com/jquery-3.7.0.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
+    <script src="{{ asset('vendor/jquery/jquery-3.7.0.min.js') }}"></script>
+    <script src="{{ asset('vendor/jspdf/jspdf.umd.min.js') }}"></script>
+    <script src="{{ asset('vendor/jspdf/jspdf.plugin.autotable.min.js') }}"></script>
 
     <script>
         function goBack() {

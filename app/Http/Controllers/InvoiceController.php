@@ -10,13 +10,40 @@ use App\Models\Magasin;
 use App\Models\InvoiceProduct;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Carbon\Carbon;
 
 class InvoiceController extends Controller
 {
-    // Afficher toutes les factures
-    public function index()
+    // Afficher les factures (par défaut du jour)
+    public function index(Request $request)
     {
-        $invoices = Invoice::orderBy('created_at', 'desc')->get(); // Tri décroissant
+        $query = Invoice::query();
+        $filters = [
+            'startDate' => $request->input('startDate'),
+            'endDate'   => $request->input('endDate'),
+            'client'    => $request->input('client')
+        ];
+        
+        if (!empty($filters['startDate'])) {
+            $query->whereDate('created_at', '>=', $filters['startDate']);
+        }
+        
+        if (!empty($filters['endDate'])) {
+            $query->whereDate('created_at', '<=', $filters['endDate']);
+        }
+        
+        if (!empty($filters['client'])) {
+            $query->where('client', 'like', '%' . $filters['client'] . '%');
+        }
+        
+        $invoices = $query->orderBy('created_at', 'desc')->get();
+
+        if ($request->expectsJson() || $request->isJson()) {
+            return response()->json([
+                'invoices' => $invoices
+            ]);
+        }
+
         return view('invoices.index', compact('invoices'));
     }
 

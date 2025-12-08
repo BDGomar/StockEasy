@@ -1,39 +1,31 @@
+// Fonction pour récupérer le token CSRF
+function getCsrfToken() {
+    const token = document.querySelector('meta[name="csrf-token"]');
+    if (token) {
+        return token.getAttribute('content');
+    }
+    
+    // Fallback: chercher dans les formulaires
+    const formToken = document.querySelector('input[name="_token"]');
+    if (formToken) {
+        return formToken.value;
+    }
+    
+    console.warn('CSRF token not found');
+    return '';
+}
 
+// Exposer getCsrfToken globalement
+window.getCsrfToken = getCsrfToken;
 
-        document.addEventListener('DOMContentLoaded', function() {
-        // Charger le contenu de la liste des produits par défaut
-        loadContent('stock');  // Assurez-vous que 'stock' correspond à la route '/products'
-        
-        // Vérifier s'il y a un onglet actif à charger (après redirection)
-        const urlParams = new URLSearchParams(window.location.search);
-        const activeTab = urlParams.get('tab') || '{{ session("active_tab") }}';
-        if (activeTab) {
-            loadContent(activeTab);
-        }
-        
-        // Messages de session gérés par les vues individuelles
-    });
-
-    // Fonction pour récupérer le token CSRF
-            function getCsrfToken() {
-                const token = document.querySelector('meta[name="csrf-token"]');
-                if (token) {
-                    return token.getAttribute('content');
-                }
-                
-                // Fallback: chercher dans les formulaires
-                const formToken = document.querySelector('input[name="_token"]');
-                if (formToken) {
-                    return formToken.value;
-                }
-                
-                console.warn('CSRF token not found');
-                return '';
-            }
-
-    window.loadContent = function(section) {
+window.loadContent = function(section) {
+    console.log('🚀 loadContent appelée avec section:', section);
     // Effacer les messages précédents
-    clearMessages();
+    if (typeof clearMessages === 'function') {
+        clearMessages();
+    } else {
+        console.warn('⚠️ clearMessages non disponible');
+    }
     
     if (section === 'credit-payment') {
         // Charger la vue de règlement des crédits directement
@@ -402,6 +394,11 @@
         .then(response => response.text())
         .then(html => {
             document.getElementById('main-content').innerHTML = html;
+            // Réinitialiser les event listeners après le chargement du contenu
+            // Utiliser un petit délai pour s'assurer que le DOM est prêt
+            setTimeout(() => {
+                initializeBilanDetails();
+            }, 100);
         });
     } else if (section === 'invoices') {
         fetch('/invoices')
@@ -416,30 +413,259 @@
                 }, 100);
             });
     } else if (section === 'credits' || section === 'debtors') {
+        console.log('🔄 Chargement de la vue debtors...', section);
         // Charger la vue des débiteurs directement dans main-content
+        console.log('📡 Début du fetch vers /debtors');
         fetch('/debtors')
             .then(response => {
+                console.log('📡 Réponse reçue:', response.status, response.statusText);
                 if (!response.ok) {
                     throw new Error('Erreur de chargement: ' + response.status);
                 }
                 return response.text();
             })
             .then(html => {
-                document.getElementById('main-content').innerHTML = html;
+                console.log('📥 HTML reçu, longueur:', html.length);
+                const mainContent = document.getElementById('main-content');
+                if (!mainContent) {
+                    console.error('❌ main-content non trouvé!');
+                    return;
+                }
+                mainContent.innerHTML = html;
+                console.log('✅ HTML injecté dans main-content');
                 
-                // Initialiser DataTables après le chargement du contenu
+                // Exécuter les scripts qui sont dans le HTML chargé
+                // innerHTML n'exécute pas automatiquement les balises <script>
+                const scripts = mainContent.querySelectorAll('script');
+                scripts.forEach(oldScript => {
+                    const newScript = document.createElement('script');
+                    Array.from(oldScript.attributes).forEach(attr => {
+                        newScript.setAttribute(attr.name, attr.value);
+                    });
+                    newScript.appendChild(document.createTextNode(oldScript.innerHTML));
+                    oldScript.parentNode.replaceChild(newScript, oldScript);
+                });
+                
+                console.log('✅ Contenu debtors chargé et scripts exécutés');
+                
+                // Vérifier que les boutons existent après chargement et réattacher les événements
                 setTimeout(() => {
-                    initializeDataTables();
-                }, 100);
+                    const printBtn = document.getElementById('printDebtorsBtn');
+                    const exportBtn = document.getElementById('exportDebtorsBtn');
+                    console.log('🔍 Vérification après chargement:', {
+                        printBtn: !!printBtn,
+                        exportBtn: !!exportBtn,
+                        printOnclick: printBtn ? printBtn.getAttribute('onclick') : null,
+                        exportOnclick: exportBtn ? exportBtn.getAttribute('onclick') : null,
+                        printDebtorsTable: typeof window.printDebtorsTable,
+                        exportDebtorsToExcel: typeof window.exportDebtorsToExcel
+                    });
+                    
+                    // Réattacher les événements via addEventListener pour garantir qu'ils fonctionnent
+                    if (printBtn) {
+                        // Forcer les styles pour garantir que le bouton est cliquable
+                        printBtn.style.pointerEvents = 'auto';
+                        printBtn.style.zIndex = '10000';
+                        printBtn.style.position = 'relative';
+                        printBtn.style.cursor = 'pointer';
+                        
+                        // Supprimer l'ancien onclick et utiliser addEventListener
+                        printBtn.removeAttribute('onclick');
+                        
+                        // Attacher l'événement avec plusieurs méthodes pour garantir qu'il fonctionne
+                        const printHandler = function(e) {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            e.stopImmediatePropagation();
+                            console.log('🖨️ Clic sur printDebtorsBtn capturé!', e);
+                            if (typeof window.printDebtorsTable === 'function') {
+                                window.printDebtorsTable();
+                            } else {
+                                console.error('printDebtorsTable non disponible');
+                                window.print();
+                            }
+                            return false;
+                        };
+                        
+                        // Attacher avec capture et bubble
+                        printBtn.addEventListener('click', printHandler, true);
+                        printBtn.addEventListener('click', printHandler, false);
+                        printBtn.onclick = printHandler;
+                        
+                        console.log('✅ Événements click attachés à printDebtorsBtn (3 méthodes)');
+                        console.log('✅ Styles appliqués:', {
+                            pointerEvents: printBtn.style.pointerEvents,
+                            zIndex: printBtn.style.zIndex,
+                            position: printBtn.style.position,
+                            cursor: printBtn.style.cursor
+                        });
+                    }
+                    
+                    if (exportBtn) {
+                        // Forcer les styles pour garantir que le bouton est cliquable
+                        exportBtn.style.pointerEvents = 'auto';
+                        exportBtn.style.zIndex = '10000';
+                        exportBtn.style.position = 'relative';
+                        exportBtn.style.cursor = 'pointer';
+                        
+                        // Supprimer l'ancien onclick et utiliser addEventListener
+                        exportBtn.removeAttribute('onclick');
+                        
+                        // Attacher l'événement avec plusieurs méthodes pour garantir qu'il fonctionne
+                        const exportHandler = function(e) {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            e.stopImmediatePropagation();
+                            console.log('📊 Clic sur exportDebtorsBtn capturé!', e);
+                            if (typeof window.exportDebtorsToExcel === 'function') {
+                                window.exportDebtorsToExcel();
+                            } else {
+                                console.error('exportDebtorsToExcel non disponible');
+                                alert('Fonction d\'export indisponible.');
+                            }
+                            return false;
+                        };
+                        
+                        // Attacher avec capture et bubble
+                        exportBtn.addEventListener('click', exportHandler, true);
+                        exportBtn.addEventListener('click', exportHandler, false);
+                        exportBtn.onclick = exportHandler;
+                        
+                        console.log('✅ Événements click attachés à exportDebtorsBtn (3 méthodes)');
+                        console.log('✅ Styles appliqués:', {
+                            pointerEvents: exportBtn.style.pointerEvents,
+                            zIndex: exportBtn.style.zIndex,
+                            position: exportBtn.style.position,
+                            cursor: exportBtn.style.cursor
+                        });
+                    }
+                    
+                    // Vérifier s'il y a un overlay qui bloque
+                    const overlays = document.querySelectorAll('.modal, .overlay, [style*="position: fixed"], [style*="position: absolute"]');
+                    console.log('🔍 Overlays trouvés:', overlays.length);
+                    overlays.forEach((overlay, index) => {
+                        const rect = overlay.getBoundingClientRect();
+                        const printRect = printBtn ? printBtn.getBoundingClientRect() : null;
+                        const exportRect = exportBtn ? exportBtn.getBoundingClientRect() : null;
+                        const computedStyle = window.getComputedStyle(overlay);
+                        
+                        console.log(`Overlay ${index}:`, {
+                            tag: overlay.tagName,
+                            id: overlay.id,
+                            class: overlay.className,
+                            display: computedStyle.display,
+                            visibility: computedStyle.visibility,
+                            opacity: computedStyle.opacity,
+                            zIndex: computedStyle.zIndex,
+                            pointerEvents: computedStyle.pointerEvents
+                        });
+                        
+                        if (printRect && exportRect) {
+                            const printOverlaps = !(rect.right < printRect.left || rect.left > printRect.right || rect.bottom < printRect.top || rect.top > printRect.bottom);
+                            const exportOverlaps = !(rect.right < exportRect.left || rect.left > exportRect.right || rect.bottom < exportRect.top || rect.top > exportRect.bottom);
+                            
+                            if (printOverlaps || exportOverlaps) {
+                                console.warn('⚠️ Overlay détecté qui pourrait bloquer:', {
+                                    element: overlay,
+                                    id: overlay.id,
+                                    zIndex: computedStyle.zIndex,
+                                    display: computedStyle.display,
+                                    pointerEvents: computedStyle.pointerEvents,
+                                    printOverlaps: printOverlaps,
+                                    exportOverlaps: exportOverlaps
+                                });
+                                
+                                // Si c'est un modal caché ou qui ne devrait pas être visible, s'assurer qu'il ne bloque pas
+                                if (computedStyle.display === 'none' || computedStyle.visibility === 'hidden') {
+                                    overlay.style.pointerEvents = 'none';
+                                    console.log('✅ Overlay caché - pointer-events désactivé');
+                                } else if (overlay.id === 'clientInvoicesModal' || overlay.id === 'paymentReceiptModal') {
+                                    // Pour les modals Bootstrap, vérifier s'ils sont vraiment ouverts
+                                    const isModalOpen = overlay.classList.contains('show') && overlay.style.display !== 'none';
+                                    if (!isModalOpen) {
+                                        // Le modal n'est pas vraiment ouvert, le cacher complètement et désactiver pointer-events
+                                        overlay.style.setProperty('display', 'none', 'important');
+                                        overlay.style.setProperty('pointer-events', 'none', 'important');
+                                        overlay.style.setProperty('visibility', 'hidden', 'important');
+                                        overlay.style.setProperty('opacity', '0', 'important');
+                                        console.log('✅ Modal fermé et pointer-events désactivé:', overlay.id);
+                                    } else {
+                                        // Le modal est vraiment ouvert, mais on peut quand même permettre les clics sur les boutons
+                                        // en s'assurant que les boutons ont un z-index plus élevé
+                                        if (printBtn) {
+                                            printBtn.style.setProperty('z-index', '10001', 'important');
+                                            printBtn.style.setProperty('position', 'relative', 'important');
+                                        }
+                                        if (exportBtn) {
+                                            exportBtn.style.setProperty('z-index', '10001', 'important');
+                                            exportBtn.style.setProperty('position', 'relative', 'important');
+                                        }
+                                        console.log('⚠️ Modal ouvert détecté, z-index des boutons augmenté');
+                                    }
+                                }
+                            }
+                        }
+                    });
+                    
+                    // Délégation d'événements au niveau du document comme solution de secours
+                    const documentClickHandler = function(e) {
+                        const target = e.target;
+                        const printBtn = target.closest('#printDebtorsBtn');
+                        const exportBtn = target.closest('#exportDebtorsBtn');
+                        
+                        if (printBtn) {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            e.stopImmediatePropagation();
+                            console.log('🖨️ Clic capturé via délégation document sur printDebtorsBtn!');
+                            if (typeof window.printDebtorsTable === 'function') {
+                                window.printDebtorsTable();
+                            } else {
+                                console.error('printDebtorsTable non disponible');
+                                window.print();
+                            }
+                            return false;
+                        }
+                        
+                        if (exportBtn) {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            e.stopImmediatePropagation();
+                            console.log('📊 Clic capturé via délégation document sur exportDebtorsBtn!');
+                            if (typeof window.exportDebtorsToExcel === 'function') {
+                                window.exportDebtorsToExcel();
+                            } else {
+                                console.error('exportDebtorsToExcel non disponible');
+                                alert('Fonction d\'export indisponible.');
+                            }
+                            return false;
+                        }
+                    };
+                    
+                    // Attacher la délégation au document avec capture
+                    document.addEventListener('click', documentClickHandler, true);
+                    console.log('✅ Délégation d\'événements au niveau document activée');
+                    
+                    // Initialiser DataTables après le chargement du contenu
+                    if (typeof initializeDataTables === 'function') {
+                        initializeDataTables();
+                    }
+                }, 200);
             })
             .catch(error => {
-                console.error('Erreur lors du chargement des débiteurs:', error);
-                document.getElementById('main-content').innerHTML = 
-                    '<div style="padding: 20px; text-align: center; color: red;">' +
-                    '<h3>Erreur de chargement</h3>' +
-                    '<p>Impossible de charger les débiteurs. Vérifiez votre connexion.</p>' +
-                    '<p>Erreur: ' + error.message + '</p>' +
-                    '</div>';
+                console.error('❌ Erreur lors du chargement des débiteurs:', error);
+                console.error('❌ Stack trace:', error.stack);
+                const mainContent = document.getElementById('main-content');
+                if (mainContent) {
+                    mainContent.innerHTML = 
+                        '<div style="padding: 20px; text-align: center; color: red;">' +
+                        '<h3>Erreur de chargement</h3>' +
+                        '<p>Impossible de charger les débiteurs. Vérifiez votre connexion.</p>' +
+                        '<p>Erreur: ' + error.message + '</p>' +
+                        '</div>';
+                } else {
+                    console.error('❌ main-content non trouvé pour afficher l\'erreur!');
+                }
             });
     } else if (section === 'inventory') {
         // Ouvrir le modal d'inventaire au lieu de charger une page
@@ -470,6 +696,7 @@
                     '<p>Erreur: ' + error.message + '</p>' +
                     '</div>';
             });
+    }
     }
 
     // Fonctions pour la gestion des catégories
@@ -892,6 +1119,11 @@
         // Si le conteneur n'existe pas, on n'a rien à effacer
     }
 
+    // Exposer les fonctions globalement
+    window.showMessage = showMessage;
+    window.clearMessages = clearMessages;
+    window.showSessionMessages = showSessionMessages;
+
     // CSS pour l'animation et les fonctionnalités des catégories
     const style = document.createElement('style');
     style.textContent = `
@@ -1281,24 +1513,55 @@
         
         // Chercher le tableau des débiteurs dans le main-content
         const mainContent = document.getElementById('main-content');
-        const table = mainContent.querySelector('#debtorsTable') || mainContent.querySelector('.table');
+        const table = mainContent.querySelector('#debtorsTable') || 
+                     mainContent.querySelector('.debtors-proposition') ||
+                     mainContent.querySelector('table.debtors-proposition') ||
+                     mainContent.querySelector('.table');
         
         console.log('Tableau des débiteurs trouvé:', table);
+        console.log('Main content:', mainContent);
+        console.log('Tous les tableaux:', mainContent.querySelectorAll('table'));
         
         if (!table) {
-            alert('Aucun tableau de débiteurs à imprimer trouvé');
+            alert('Aucun tableau de débiteurs à imprimer trouvé dans main-content');
             printWindow.close();
             return;
         }
         
         const tableClone = table.cloneNode(true);
         
-        // Supprimer la colonne Actions pour l'impression
+        // Supprimer les boutons d'action pour l'impression
+        const actionButtons = tableClone.querySelectorAll('.action-buttons-wrapper, .action-buttons, .d-print-none');
+        actionButtons.forEach(btn => btn.remove());
+        
+        // Supprimer la colonne Actions si elle existe
         const actionHeaders = tableClone.querySelectorAll('th.d-print-none');
         actionHeaders.forEach(header => header.remove());
         
         const actionCells = tableClone.querySelectorAll('td.d-print-none');
         actionCells.forEach(cell => cell.remove());
+        
+        // Récupérer le conteneur complet avec header et footer si disponible
+        const debtorsContainer = mainContent.querySelector('.debtors-container');
+        let containerClone = null;
+        
+        if (debtorsContainer) {
+            // Cloner tout le conteneur pour préserver header, info-section et footer
+            containerClone = debtorsContainer.cloneNode(true);
+            
+            // Supprimer les boutons d'action du clone
+            const actionButtonsInClone = containerClone.querySelectorAll('.action-buttons-wrapper, .action-buttons, .d-print-none');
+            actionButtonsInClone.forEach(btn => btn.remove());
+            
+            // Supprimer les colonnes d'action dans le tableau cloné
+            const tableInClone = containerClone.querySelector('#debtorsTable');
+            if (tableInClone) {
+                const actionHeaders = tableInClone.querySelectorAll('th.d-print-none');
+                actionHeaders.forEach(header => header.remove());
+                const actionCells = tableInClone.querySelectorAll('td.d-print-none');
+                actionCells.forEach(cell => cell.remove());
+            }
+        }
         
         // Vérifier que le tableau a du contenu
         const rows = tableClone.querySelectorAll('tbody tr');
@@ -1310,79 +1573,107 @@
             return;
         }
 
+        // Utiliser le conteneur complet si disponible, sinon juste le tableau
+        const contentHTML = containerClone ? containerClone.outerHTML : tableClone.outerHTML;
+
         printWindow.document.write(`
             <!DOCTYPE html>
             <html>
             <head>
                 <title>Proposition de Paiement - Débiteurs</title>
+                <meta charset="UTF-8">
                 <style>
                     body { 
-                        font-family: Arial, sans-serif; 
+                        font-family: Arial, "Segoe UI", Tahoma, Geneva, Verdana, sans-serif; 
                         margin: 20px; 
                         color: #333;
+                        font-size: 10pt;
                     }
-                    h1 { 
-                        text-align: center; 
-                        color: #dc3545; 
-                        margin-bottom: 30px;
+                    .debtors-container {
+                        background-color: white;
+                        border: 1px solid #ccc;
+                        padding: 20px;
+                        box-shadow: 0 0 5px rgba(0,0,0,0.1);
+                    }
+                    .header {
+                        margin-bottom: 15px;
+                        padding-bottom: 10px;
+                        border-bottom: 1px solid #ccc;
+                    }
+                    .title {
+                        font-weight: bold;
+                        font-size: 12pt;
+                        margin-bottom: 5px;
+                        color: #000080;
+                    }
+                    .info-section {
+                        background-color: #f8f8f8;
+                        padding: 8px;
+                        border: 1px solid #e0e0e0;
+                        margin-bottom: 15px;
+                    }
+                    .client-info {
+                        display: flex;
+                        justify-content: space-between;
+                        margin-bottom: 10px;
                     }
                     table { 
                         width: 100%; 
                         border-collapse: collapse; 
                         margin-top: 20px; 
-                        box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+                        font-size: 10pt;
                     }
                     th, td { 
                         border: 1px solid #ddd; 
-                        padding: 8px; 
+                        padding: 6px 8px; 
                         text-align: left; 
-                        font-size: 12px;
+                        vertical-align: top;
                     }
                     th { 
-                        background-color: #dc3545; 
-                        color: white; 
+                        background-color: #e8e8e8; 
+                        color: #000080; 
                         font-weight: bold; 
-                        text-transform: uppercase;
-                        letter-spacing: 0.5px;
+                        border-bottom: 1px solid #ccc;
                     }
-                    tr:nth-child(even) { 
-                        background-color: #f9f9f9; 
+                    .client-group {
+                        background-color: #f0f0f0;
                     }
-                    .invoice-list {
-                        max-height: none;
-                        overflow: visible;
+                    .client-name {
+                        font-weight: bold;
+                        background-color: #e0e0e0;
+                        color: #000080;
                     }
-                    .invoice-item {
-                        border: 1px solid #ddd !important;
-                        margin-bottom: 2px !important;
-                        padding: 4px !important;
-                        font-size: 0.8em !important;
-                        page-break-inside: avoid;
+                    .total-row {
+                        font-weight: bold;
+                        background-color: #f8f8f8;
                     }
-                    .print-info {
+                    .montant {
+                        text-align: right;
+                        padding-right: 10px;
+                    }
+                    .col-non-proposees, .col-proposees {
+                        border-left: 3px solid #000 !important;
+                        border-right: 3px solid #000 !important;
+                    }
+                    .footer {
+                        margin-top: 15px;
+                        padding-top: 10px;
+                        border-top: 1px solid #ccc;
                         text-align: center;
-                        margin-bottom: 20px;
+                        font-size: 9pt;
                         color: #666;
-                        font-size: 14px;
-                    }
-                    .badge {
-                        font-size: 0.7em;
-                    }
-                    .text-success, .text-danger {
-                        font-size: 0.8em !important;
                     }
                     @media print {
                         body { margin: 0; }
-                        .print-info { display: none; }
+                        .debtors-container {
+                            box-shadow: none;
+                            border: none;
+                        }
                     }
                 </style>
             </head>
             <body>
-                <h1>Proposition de Paiement - Débiteurs</h1>
-                <div class="print-info">
-                    Généré le ${new Date().toLocaleDateString('fr-FR')} à ${new Date().toLocaleTimeString('fr-FR')}
-                </div>
-                ${tableClone.outerHTML}
+                ${contentHTML}
             </body>
             </html>
         `);
@@ -1679,6 +1970,10 @@
         const endDateInput = document.getElementById('endDate');
         
         if (startDateInput && endDateInput) {
+            if (startDateInput.dataset.noAuto === 'true' || endDateInput.dataset.noAuto === 'true') {
+                console.log('Filtre de date: auto-initialisation ignorée (noAuto)');
+                return;
+            }
             endDateInput.value = today.toISOString().split('T')[0];
             startDateInput.value = thirtyDaysAgo.toISOString().split('T')[0];
             console.log('Filtre de date initialisé avec les 30 derniers jours');
@@ -2586,6 +2881,348 @@
         XLSX.writeFile(wb, fileName);
         
         console.log('Export Excel des bilans terminé');
+    }
+    
+    // Fonction pour afficher les détails d'un bilan
+    window.showBilanDetails = function(bilanId) {
+        const modal = document.getElementById('bilanDetailsModal');
+        const content = document.getElementById('bilanDetailsContent');
+        
+        if (!modal) {
+            console.error('Modal bilanDetailsModal non trouvé');
+            return;
+        }
+        
+        modal.style.display = 'flex';
+        content.innerHTML = '<p>Chargement des détails...</p>';
+        
+        fetch(`/bilans/${bilanId}/details`)
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    let html = `
+                        <div style="margin-bottom: 20px; padding: 15px; background-color: #f8f9fa; border-radius: 6px;">
+                            <h3 style="margin-top: 0;">Bilan du ${data.bilan.date}</h3>
+                            <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px;">
+                                <p style="margin: 5px 0;"><strong>Montant total:</strong> ${formatBilanNumber(data.bilan.montant_total)} F</p>
+                                <p style="margin: 5px 0;"><strong>Créé par:</strong> ${data.bilan.user_name}</p>
+                                <p style="margin: 5px 0;"><strong>Total factures:</strong> ${formatBilanNumber(data.total_factures)} F</p>
+                                <p style="margin: 5px 0;"><strong>Total règlements:</strong> ${formatBilanNumber(data.total_reglements)} F</p>
+                            </div>
+                        </div>
+                        
+                        <h4 style="margin-top: 20px; margin-bottom: 15px;">Détail des entrées d'argent:</h4>
+                        <div style="overflow-x: auto;">
+                            <table class="table table-striped table-bordered" style="width: 100%; border-collapse: collapse;">
+                                <thead style="background-color: #f8f9fa;">
+                                    <tr>
+                                        <th style="padding: 10px; border: 1px solid #ddd; text-align: left;">Type</th>
+                                        <th style="padding: 10px; border: 1px solid #ddd; text-align: left;">Libellé</th>
+                                        <th style="padding: 10px; border: 1px solid #ddd; text-align: left;">Client</th>
+                                        <th style="padding: 10px; border: 1px solid #ddd; text-align: right;">Montant</th>
+                                        <th style="padding: 10px; border: 1px solid #ddd; text-align: left;">Date/Heure</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                    `;
+                    
+                    // Calculer le total des sommes encaissées
+                    let totalEncaissements = 0;
+                    
+                    if (data.entrees.length === 0) {
+                        html += `
+                            <tr>
+                                <td colspan="5" style="padding: 20px; text-align: center; color: #666;">
+                                    Aucune entrée d'argent enregistrée pour ce jour.
+                                </td>
+                            </tr>
+                        `;
+                    } else {
+                        data.entrees.forEach(entree => {
+                            const typeLabel = entree.type === 'facture' ? 'Facture' : 'Règlement crédit';
+                            const typeColor = entree.type === 'facture' ? '#28a745' : '#007bff';
+                            
+                            // Ajouter le montant au total
+                            totalEncaissements += parseFloat(entree.montant) || 0;
+                            
+                            html += `
+                                <tr>
+                                    <td style="padding: 8px; border: 1px solid #ddd;">
+                                        <span style="background-color: ${typeColor}; color: white; padding: 4px 8px; border-radius: 4px; font-size: 12px; font-weight: bold;">
+                                            ${typeLabel}
+                                        </span>
+                                    </td>
+                                    <td style="padding: 8px; border: 1px solid #ddd;">${entree.libelle}</td>
+                                    <td style="padding: 8px; border: 1px solid #ddd;">${entree.client}</td>
+                                    <td style="padding: 8px; border: 1px solid #ddd; text-align: right; font-weight: bold;">
+                                        ${formatBilanNumber(entree.montant)} F
+                                    </td>
+                                    <td style="padding: 8px; border: 1px solid #ddd;">${entree.date}</td>
+                                </tr>
+                            `;
+                        });
+                        
+                        // Ajouter la ligne de total à la fin
+                        html += `
+                            <tr style="background-color: #f8f9fa; font-weight: bold; border-top: 3px solid #dee2e6;">
+                                <td colspan="3" style="padding: 15px; text-align: right; font-size: 15px; letter-spacing: 0.5px; color: #495057;">
+                                    <i class="fas fa-calculator" style="margin-right: 8px; color: #6c757d;"></i>TOTAL GENERAL
+                                </td>
+                                <td style="padding: 15px; text-align: right; font-size: 18px; font-weight: 700; color: #212529;">
+                                    ${formatBilanNumber(totalEncaissements)} F
+                                </td>
+                                <td style="padding: 15px;"></td>
+                            </tr>
+                        `;
+                    }
+                    
+                    html += `
+                                </tbody>
+                            </table>
+                        </div>
+                    `;
+                    
+                    content.innerHTML = html;
+                } else {
+                    content.innerHTML = '<p style="color: red;">Erreur lors du chargement des détails.</p>';
+                }
+            })
+            .catch(error => {
+                console.error('Erreur:', error);
+                content.innerHTML = '<p style="color: red;">Erreur lors du chargement des détails: ' + error.message + '</p>';
+            });
+    };
+    
+    // Fonction pour fermer le modal des détails du bilan
+    window.closeBilanDetailsModal = function() {
+        const modal = document.getElementById('bilanDetailsModal');
+        if (modal) {
+            modal.style.display = 'none';
+        }
+    };
+    
+    // Fonction pour imprimer les détails du bilan
+    window.printBilanDetails = function() {
+        const modal = document.getElementById('bilanDetailsModal');
+        const content = document.getElementById('bilanDetailsContent');
+        
+        if (!modal || !content) {
+            console.error('Modal ou contenu non trouvé pour l\'impression');
+            return;
+        }
+        
+        // Créer une fenêtre d'impression
+        const printWindow = window.open('', '_blank');
+        
+        // Récupérer le contenu du modal
+        const modalContent = content.innerHTML;
+        
+        // Créer le HTML pour l'impression
+        const printHTML = `
+            <!DOCTYPE html>
+            <html>
+            <head>
+                <title>Détails du Bilan - Impression</title>
+                <style>
+                    @media print {
+                        @page {
+                            margin: 1cm;
+                        }
+                        body {
+                            margin: 0;
+                            padding: 20px;
+                            font-family: Arial, sans-serif;
+                            font-size: 12px;
+                        }
+                        .print-header {
+                            text-align: center;
+                            margin-bottom: 20px;
+                            border-bottom: 2px solid #000;
+                            padding-bottom: 10px;
+                        }
+                        .print-header h2 {
+                            margin: 0;
+                            font-size: 18px;
+                        }
+                        table {
+                            width: 100%;
+                            border-collapse: collapse;
+                            margin-top: 15px;
+                        }
+                        th, td {
+                            border: 1px solid #000;
+                            padding: 8px;
+                            text-align: left;
+                        }
+                        th {
+                            background-color: #f0f0f0;
+                            font-weight: bold;
+                        }
+                        .summary-box {
+                            background-color: #f8f9fa;
+                            padding: 15px;
+                            border-radius: 6px;
+                            margin-bottom: 20px;
+                        }
+                        .summary-box h3 {
+                            margin-top: 0;
+                            font-size: 16px;
+                        }
+                        .summary-grid {
+                            display: grid;
+                            grid-template-columns: repeat(2, 1fr);
+                            gap: 10px;
+                        }
+                        .no-print {
+                            display: none;
+                        }
+                    }
+                    body {
+                        font-family: Arial, sans-serif;
+                        font-size: 12px;
+                        padding: 20px;
+                    }
+                    .print-header {
+                        text-align: center;
+                        margin-bottom: 20px;
+                        border-bottom: 2px solid #000;
+                        padding-bottom: 10px;
+                    }
+                    .print-header h2 {
+                        margin: 0;
+                        font-size: 18px;
+                    }
+                    table {
+                        width: 100%;
+                        border-collapse: collapse;
+                        margin-top: 15px;
+                    }
+                    th, td {
+                        border: 1px solid #000;
+                        padding: 8px;
+                        text-align: left;
+                    }
+                    th {
+                        background-color: #f0f0f0;
+                        font-weight: bold;
+                    }
+                    .summary-box {
+                        background-color: #f8f9fa;
+                        padding: 15px;
+                        border-radius: 6px;
+                        margin-bottom: 20px;
+                    }
+                    .summary-box h3 {
+                        margin-top: 0;
+                        font-size: 16px;
+                    }
+                    .summary-grid {
+                        display: grid;
+                        grid-template-columns: repeat(2, 1fr);
+                        gap: 10px;
+                    }
+                </style>
+            </head>
+            <body>
+                <div class="print-header">
+                    <h2>Détails du Bilan</h2>
+                </div>
+                ${modalContent}
+            </body>
+            </html>
+        `;
+        
+        printWindow.document.write(printHTML);
+        printWindow.document.close();
+        
+        // Attendre que le contenu soit chargé avant d'imprimer
+        printWindow.onload = function() {
+            setTimeout(() => {
+                printWindow.print();
+            }, 250);
+        };
+    };
+    
+    // Fonction utilitaire pour formater les nombres
+    function formatBilanNumber(num) {
+        return new Intl.NumberFormat('fr-FR', {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+        }).format(num);
+    }
+    
+    // Initialiser les event listeners pour les détails de bilan
+    function initializeBilanDetails() {
+        console.log('🔧 Initialisation des détails de bilan...');
+        // Attacher les event listeners aux lignes du tableau
+        const bilanRows = document.querySelectorAll('.bilan-row');
+        console.log(`📊 ${bilanRows.length} ligne(s) de bilan trouvée(s)`);
+        bilanRows.forEach(row => {
+            const bilanId = row.getAttribute('data-bilan-id');
+            if (bilanId) {
+                // Retirer l'ancien onclick et utiliser addEventListener
+                row.removeAttribute('onclick');
+                row.addEventListener('click', function() {
+                    console.log('🖱️ Clic sur la ligne de bilan:', bilanId);
+                    if (typeof window.showBilanDetails === 'function') {
+                        window.showBilanDetails(bilanId);
+                    } else {
+                        console.error('❌ showBilanDetails n\'est pas définie');
+                    }
+                });
+            }
+        });
+        
+        // Initialiser le modal s'il n'existe pas encore
+        let modal = document.getElementById('bilanDetailsModal');
+        if (!modal) {
+            // Créer le modal
+            const mainContent = document.getElementById('main-content');
+            if (mainContent) {
+                const modalHTML = `
+                    <div id="bilanDetailsModal" style="display: none; position: fixed; top: 70px; left: 0; width: 100%; height: calc(100% - 70px); background: rgba(0,0,0,0.5); z-index: 10000; overflow-y: auto; align-items: center; justify-content: center; padding: 20px;">
+                        <div style="background: white; max-width: 900px; width: 100%; padding: 20px; border-radius: 8px; box-shadow: 0 4px 8px rgba(0,0,0,0.2); margin: auto;">
+                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; border-bottom: 2px solid #ddd; padding-bottom: 10px;">
+                                <h2 style="margin: 0;">Détails du Bilan</h2>
+                                <div style="display: flex; gap: 10px;">
+                                    <button onclick="window.printBilanDetails()" style="background: #007bff; color: white; border: none; padding: 8px 16px; border-radius: 4px; cursor: pointer; font-size: 14px; display: flex; align-items: center; gap: 5px;">
+                                        <i class="fas fa-print"></i> Imprimer
+                                    </button>
+                                    <button onclick="window.closeBilanDetailsModal()" style="background: #dc3545; color: white; border: none; padding: 8px 16px; border-radius: 4px; cursor: pointer; font-size: 16px;">&times; Fermer</button>
+                                </div>
+                            </div>
+                            <div id="bilanDetailsContent">
+                                <p>Chargement...</p>
+                            </div>
+                        </div>
+                    </div>
+                `;
+                mainContent.insertAdjacentHTML('beforeend', modalHTML);
+            }
+        }
+        
+        // Fermer le modal en cliquant en dehors
+        modal = document.getElementById('bilanDetailsModal');
+        if (modal) {
+            modal.addEventListener('click', function(e) {
+                if (e.target === this) {
+                    window.closeBilanDetailsModal();
+                }
+            });
+        }
+    }
+    
+    // Listener global pour la touche Escape (une seule fois)
+    if (!window.bilanEscapeListenerAdded) {
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape') {
+                const modal = document.getElementById('bilanDetailsModal');
+                if (modal && modal.style.display !== 'none') {
+                    window.closeBilanDetailsModal();
+                }
+            }
+        });
+        window.bilanEscapeListenerAdded = true;
     }
     
     // Fonction pour imprimer le tableau du journal
@@ -5137,11 +5774,71 @@
             }
 
     // Fonctions pour le modal de reçu de paiement
+    function ensurePaymentReceiptModal() {
+        let modal = document.getElementById('paymentReceiptModal');
+        let content = document.getElementById('paymentReceiptContent');
+
+        if (!modal) {
+            modal = document.createElement('div');
+            modal.id = 'paymentReceiptModal';
+            modal.className = 'modal';
+            modal.style.display = 'none';
+            modal.innerHTML = `
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h2>Reçu de Paiement</h2>
+                        <span class="close" data-action="close">&times;</span>
+                    </div>
+                    <div class="modal-body" id="paymentReceiptContent"></div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-primary" data-action="print">
+                            <i class="fas fa-print"></i> Imprimer
+                        </button>
+                        <button type="button" class="btn btn-secondary" data-action="close">
+                            <i class="fas fa-times"></i> Fermer
+                        </button>
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(modal);
+
+            modal.addEventListener('click', function(event) {
+                const action = event.target.closest('[data-action]');
+                if (!action) {
+                    if (event.target === modal) {
+                        window.closePaymentReceiptModal();
+                    }
+                    return;
+                }
+
+                const actionType = action.getAttribute('data-action');
+                if (actionType === 'close') {
+                    window.closePaymentReceiptModal();
+                }
+                if (actionType === 'print') {
+                    window.printPaymentReceipt();
+                }
+            });
+        }
+
+        if (!content) {
+            content = document.createElement('div');
+            content.id = 'paymentReceiptContent';
+            const body = modal.querySelector('.modal-body');
+            if (body) {
+                body.appendChild(content);
+            }
+        }
+
+        return { modal, content };
+    }
+
     window.showPaymentReceiptModal = function(paymentData) {
         console.log('showPaymentReceiptModal called with:', paymentData);
         
-        const modal = document.getElementById('paymentReceiptModal');
-        const content = document.getElementById('paymentReceiptContent');
+        const ensured = ensurePaymentReceiptModal();
+        const modal = ensured.modal;
+        const content = ensured.content;
         
         console.log('Modal element:', modal);
         console.log('Content element:', content);
@@ -5176,7 +5873,8 @@
             };
 
             window.printPaymentReceipt = function() {
-                const receiptContent = document.getElementById('paymentReceiptContent');
+        const ensured = ensurePaymentReceiptModal();
+        const receiptContent = ensured.content;
                 if (receiptContent) {
                     const printWindow = window.open('', '_blank');
                     printWindow.document.write(`
@@ -6080,118 +6778,101 @@
             
             console.log('📊 Panel de résultats affiché');
 
-            // Données de test basées sur les vraies factures de votre base de données
-            const mockInvoices = [
-                {
-                    id: 28,
-                    client: 'ben',
-                    created_at: '24/10/2025',
-                    total: 2000,
-                    amount_paid: 2000,
-                    remaining_amount: 0,
-                    payment_status: 'paid'
-                },
-                {
-                    id: 27,
-                    client: 'ben',
-                    created_at: '24/10/2025',
-                    total: 44500,
-                    amount_paid: 20000,
-                    remaining_amount: 24500,
-                    payment_status: 'partial'
-                },
-                {
-                    id: 26,
-                    client: 'ben',
-                    created_at: '24/10/2025',
-                    total: 1000,
-                    amount_paid: 1000,
-                    remaining_amount: 0,
-                    payment_status: 'paid'
-                },
-                {
-                    id: 25,
-                    client: 'ben',
-                    created_at: '24/10/2025',
-                    total: 1000,
-                    amount_paid: 0,
-                    remaining_amount: 1000,
-                    payment_status: 'unpaid'
-                },
-                {
-                    id: 18,
-                    client: 'test3',
-                    created_at: '24/10/2025',
-                    total: 1500,
-                    amount_paid: 500,
-                    remaining_amount: 1000,
-                    payment_status: 'partial'
+            // Construire les paramètres de requête
+            const params = new URLSearchParams();
+            if (client) params.append('client', client);
+            if (date) params.append('date', date);
+            if (invoiceNumber) params.append('invoice_number', invoiceNumber);
+
+            console.log('📡 Requête API vers /invoices/search-api avec params:', params.toString());
+
+            // Faire une vraie requête au serveur
+            fetch('/invoices/search-api?' + params.toString(), {
+                method: 'GET',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '',
+                    'Accept': 'application/json'
                 }
-            ];
+            })
+            .then(response => {
+                console.log('📡 Réponse reçue:', response.status, response.statusText);
+                if (!response.ok) {
+                    throw new Error('Erreur de recherche: ' + response.status);
+                }
+                return response.json();
+            })
+            .then(data => {
+                console.log('📦 Données reçues du serveur:', data);
+                const invoices = data.invoices || data || [];
+                console.log('📦 Nombre de factures trouvées:', invoices.length);
 
-            console.log('📦 Données de test chargées:', mockInvoices.length, 'factures');
-
-            // Filtrer les données selon les critères de recherche
-            let filteredInvoices = mockInvoices;
-            console.log('🔍 Filtrage initial:', filteredInvoices.length, 'factures');
-
-            if (client) {
-                console.log('🔍 Filtrage par client:', client);
-                filteredInvoices = filteredInvoices.filter(invoice => 
-                    invoice.client.toLowerCase().includes(client.toLowerCase())
-                );
-                console.log('📊 Après filtrage client:', filteredInvoices.length, 'factures');
-            }
-
-            if (date) {
-                console.log('🔍 Filtrage par date:', date);
-                filteredInvoices = filteredInvoices.filter(invoice => 
-                    invoice.created_at === date
-                );
-                console.log('📊 Après filtrage date:', filteredInvoices.length, 'factures');
-            }
-
-            if (invoiceNumber) {
-                console.log('🔍 Filtrage par numéro:', invoiceNumber);
-                filteredInvoices = filteredInvoices.filter(invoice => 
-                    invoice.id.toString().includes(invoiceNumber)
-                );
-                console.log('📊 Après filtrage numéro:', filteredInvoices.length, 'factures');
-            }
-
-            console.log('📋 Factures filtrées finales:', filteredInvoices);
-
-            // Simuler un délai de recherche
-            setTimeout(() => {
-                console.log('⏰ Délai de recherche terminé');
-                
-                if (filteredInvoices.length === 0) {
+                if (invoices.length === 0) {
                     console.log('❌ Aucune facture trouvée');
                     searchResults.innerHTML = '<tr><td colspan="8" style="text-align:center; color:#666;">Aucune facture trouvée</td></tr>';
                     return;
                 }
 
-                console.log('✅ Affichage des résultats:', filteredInvoices.length, 'factures');
+                console.log('✅ Affichage des résultats:', invoices.length, 'factures');
 
                 // Afficher les résultats
-                const htmlResults = filteredInvoices.map(invoice => 
-                    '<tr>' +
+                const htmlResults = invoices.map(invoice => {
+                    // Formater la date si nécessaire
+                    let invoiceDate = invoice.created_at;
+                    if (invoiceDate) {
+                        // Gérer différents formats de date
+                        if (invoiceDate.includes('T')) {
+                            // Format ISO avec timestamp (2025-11-16T23:33:15.000000Z)
+                            const datePart = invoiceDate.split('T')[0];
+                            const dateParts = datePart.split('-');
+                            invoiceDate = `${dateParts[2]}/${dateParts[1]}/${dateParts[0]}`;
+                        } else if (invoiceDate.includes('-') && invoiceDate.length === 10) {
+                            // Format ISO simple (2025-11-16)
+                            const dateParts = invoiceDate.split('-');
+                            invoiceDate = `${dateParts[2]}/${dateParts[1]}/${dateParts[0]}`;
+                        } else if (invoiceDate.includes(' ')) {
+                            // Format avec espace (2025-11-16 23:33:15)
+                            const datePart = invoiceDate.split(' ')[0];
+                            const dateParts = datePart.split('-');
+                            invoiceDate = `${dateParts[2]}/${dateParts[1]}/${dateParts[0]}`;
+                        }
+                        // Si déjà au format DD/MM/YYYY, on le garde tel quel
+                    }
+                    
+                    // Déterminer le statut
+                    const remaining = parseFloat(invoice.remaining_amount || 0);
+                    const paid = parseFloat(invoice.amount_paid || 0);
+                    let status = 'unpaid';
+                    let statusText = 'Impayée';
+                    if (remaining <= 0) {
+                        status = 'paid';
+                        statusText = 'Payée';
+                    } else if (paid > 0) {
+                        status = 'partial';
+                        statusText = 'Partiellement payée';
+                    }
+
+                    return '<tr>' +
                         '<td>#' + invoice.id + '</td>' +
-                        '<td>' + invoice.client + '</td>' +
-                        '<td>' + invoice.created_at + '</td>' +
-                        '<td>' + formatNumber(invoice.total) + '</td>' +
-                        '<td>' + formatNumber(invoice.amount_paid) + '</td>' +
-                        '<td>' + formatNumber(invoice.remaining_amount) + '</td>' +
-                        '<td><span class="vb-status-' + invoice.payment_status + '">' + getStatusText(invoice.payment_status) + '</span></td>' +
+                        '<td>' + (invoice.client || 'N/A') + '</td>' +
+                        '<td>' + invoiceDate + '</td>' +
+                        '<td>' + formatNumber(invoice.total || 0) + '</td>' +
+                        '<td>' + formatNumber(paid) + '</td>' +
+                        '<td>' + formatNumber(remaining) + '</td>' +
+                        '<td><span class="vb-status-' + status + '">' + statusText + '</span></td>' +
                         '<td><button type="button" class="btn btn-primary btn-sm" onclick="editInvoice(' + invoice.id + ')"><i class="fas fa-edit"></i> Modifier</button></td>' +
-                    '</tr>'
-                ).join('');
+                    '</tr>';
+                }).join('');
 
                 console.log('📄 HTML généré:', htmlResults.substring(0, 200) + '...');
                 
                 searchResults.innerHTML = htmlResults;
                 console.log('✅ Résultats affichés dans le tableau');
-            }, 500);
+            })
+            .catch(error => {
+                console.error('❌ Erreur lors de la recherche:', error);
+                searchResults.innerHTML = '<tr><td colspan="8" style="text-align:center; color:red;">Erreur lors de la recherche: ' + error.message + '</td></tr>';
+            });
         }
 
         // Fonction pour effacer les champs
@@ -6558,6 +7239,6 @@
     window.initializeCreditPaymentSearch = initializeCreditPaymentSearch;
     window.initializeReturnFunctionality = initializeReturnFunctionality;
     window.initializeSearchEvents = initializeSearchEvents;
-    };
 
-
+    // Les boutons dans debtors.blade.php ont déjà des onclick inline qui fonctionnent
+    // Pas besoin de délégation d'événements pour ces boutons spécifiques

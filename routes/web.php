@@ -115,16 +115,13 @@ Route::post('/api/credit-payment', function(\Illuminate\Http\Request $request) {
         
         $invoice->save();
 
-        // Créer un historique de paiement
-        \App\Models\History::create([
-            'action' => 'credit_payment',
-            'description' => 'Règlement de crédit - Facture #' . $invoice->id,
+        // Créer un enregistrement de règlement de facture
+        \App\Models\ReglementFacture::create([
+            'invoice_id' => $invoice->id,
             'amount' => $request->payment_amount,
-            'user_name' => 'Système',
-            'details' => json_encode([
-                'invoice_id' => $invoice->id,
-                'remaining_amount' => $invoice->remaining_amount
-            ])
+            'remaining_amount' => $invoice->remaining_amount,
+            'user_name' => auth()->user()->name ?? 'Système',
+            'description' => 'Règlement de crédit - Facture #' . $invoice->id,
         ]);
 
         // Retourner les données du paiement pour le modal
@@ -315,7 +312,6 @@ use App\Http\Controllers\ClientFournisseurController;
 Route::get('/clients', [ClientFournisseurController::class, 'showClients'])->name('clients.index');
 Route::get('/fournisseurs', [ClientFournisseurController::class, 'showFournisseurs'])->name('fournisseurs.index');
 Route::get('/invoices', [InvoiceController::class, 'index'])->name('invoices.index');
-Route::get('/invoices/{id}', [ProductController::class, 'showInvoice'])->name('invoices.show');
 
 
 
@@ -334,17 +330,18 @@ use App\Http\Controllers\BilanController;
 Route::get('/bilans', [BilanController::class, 'index'])->name('bilans.index')->middleware('auth');
 Route::post('/bilans', [BilanController::class, 'create'])->name('bilans.create')->middleware('auth');
 Route::get('/bilans/bilan', [BilanController::class, 'show'])->name('bilans.bilan')->middleware('auth');
+Route::get('/bilans/{id}/details', [BilanController::class, 'showDetails'])->name('bilans.details')->middleware('auth');
 
 use App\Http\Controllers\MagasinController;
 Route::resource('magasins', MagasinController::class)->middleware('auth');
 
 // Routes pour la recherche et édition de factures
-Route::get('/invoices/search', [InvoiceController::class, 'searchView'])->name('invoices.search-view');
+Route::get('/invoices/search', [InvoiceController::class, 'searchView'])->name('invoices.search-view')->middleware('auth');
 Route::get('/invoices/search-api', [InvoiceController::class, 'search'])->name('invoices.search');
-Route::get('/invoices/{invoice}/edit-form', [InvoiceController::class, 'editForm'])->name('invoices.edit-form');
-Route::post('/invoices/{invoice}/process-returns', [InvoiceController::class, 'processReturns'])->name('invoices.process-returns');
-Route::put('/invoices/{invoice}/update', [InvoiceController::class, 'updateInvoice'])->name('invoices.update-invoice');
+Route::get('/invoices/{invoice}/edit-form', [InvoiceController::class, 'editForm'])->name('invoices.edit-form')->middleware('auth');
+Route::post('/invoices/{invoice}/process-returns', [InvoiceController::class, 'processReturns'])->name('invoices.process-returns')->middleware('auth');
+Route::put('/invoices/{invoice}/update', [InvoiceController::class, 'updateInvoice'])->name('invoices.update-invoice')->middleware('auth');
 
-// Route pour afficher une facture spécifique (après les routes spécifiques)
+// Route pour afficher une facture spécifique (doit être après les routes spécifiques)
 Route::get('/invoices/{id}', [InvoiceController::class, 'show'])->name('invoices.show');
 

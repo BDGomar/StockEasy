@@ -119,7 +119,7 @@
                 </thead>
                 <tbody>
                     @foreach($bilans as $bilan)
-                        <tr>
+                        <tr class="bilan-row" data-bilan-id="{{ $bilan->id }}" style="cursor: pointer;">
                             <td>{{ \Carbon\Carbon::parse($bilan->date)->format('d/m/Y') }}</td>
                             <td>{{ number_format($bilan->montant, 2, ',', ' ') }} F</td>
                             <td>{{ $bilan->user_name }}</td>
@@ -127,28 +127,32 @@
                     @endforeach
                 </tbody>
             </table>
-            <div class="mt-4 text-center">
-                @if(Auth::user()->role === 'Admin'){
-                    <a href="{{ route('bilans.bilan') }}" class="btn btn-success no-print">Voir le bilan</a>
-                }
-                @endif
-            </div>
+            
         </div>
     @endif
 
     <!-- Bouton pour créer un nouveau bilan -->
-    @if(now()->hour >= 18) <!-- Affiche le bouton uniquement à partir de 18h -->
+    @php
+        // Utiliser l'heure locale du système (fonctionne avec le fuseau horaire de Windows)
+        $currentHour = (int) date('G'); // 'G' retourne l'heure 0-23 sans zéro initial, selon le fuseau horaire du serveur PHP
+    @endphp
+    @if($currentHour >= 9) <!-- Affiche le bouton uniquement à partir de 16h -->
         <div class="mt-6 text-center">
             <form action="{{ route('bilans.create') }}" method="POST">
                 @csrf
-                <button type="submit" class="bg-blue-600 text-white px-6 py-3 rounded-lg shadow-md hover:bg-blue-700 transition duration-300">
+                <button type="submit" class="bg-blue-600 text-white px-6 py-3 rounded-lg shadow-md hover:bg-blue-700 transition duration-300" style="background-color: #2563eb; color: white; padding: 12px 24px; border-radius: 8px; border: none; cursor: pointer; font-weight: 500; box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);">
                     Nouveau bilan
                 </button>
             </form>
         </div>
     @else
-        <p class="mt-6 text-center text-gray-600">Le bouton pour créer un nouveau bilan sera disponible à partir de 18h.</p>
+        <p class="mt-6 text-center text-gray-600">Le bouton pour créer un nouveau bilan sera disponible à partir de 16h.</p>
     @endif
 </div>
 
-
+<style>
+.bilan-row:hover {
+    background-color: #f0f0f0 !important;
+    transition: background-color 0.2s;
+}
+</style>

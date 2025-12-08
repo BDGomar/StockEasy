@@ -36,7 +36,19 @@
             
         <div class="vb-field">
             <label class="vb-label">Référence de l'article</label>
-            <select name="reference_id" id="reference_id" class="vb-input" required>
+            <div style="margin-bottom: 8px;">
+                <label style="display: inline-flex; align-items: center; margin-right: 15px; cursor: pointer;">
+                    <input type="radio" name="reference_mode" value="existing" id="ref_existing" checked style="margin-right: 5px;">
+                    <span>Sélectionner une référence existante</span>
+                </label>
+                <label style="display: inline-flex; align-items: center; cursor: pointer;">
+                    <input type="radio" name="reference_mode" value="new" id="ref_new" style="margin-right: 5px;">
+                    <span>Créer une nouvelle référence</span>
+                </label>
+            </div>
+            
+            <!-- Sélection de référence existante -->
+            <select name="reference_id" id="reference_id" class="vb-input">
                 <option value="">Sélectionner une référence</option>
                 @foreach(\App\Models\Reference::with('categorie')->get() as $reference)
                     <option value="{{ $reference->id }}" data-name="{{ $reference->reference }}" data-category="{{ $reference->categorie_id }}" {{ old('reference_id') == $reference->id ? 'selected' : '' }}>
@@ -44,7 +56,13 @@
                     </option>
                 @endforeach
             </select>
-            <div class="vb-help">Sélectionnez une référence existante dans la liste.</div>
+            
+            <!-- Création de nouvelle référence -->
+            <div id="new_reference_fields" style="display: none; margin-top: 10px;">
+                <input type="hidden" name="new_reference_category_id" id="new_reference_category_id" value="1">
+                <div class="vb-help">La référence sera créée automatiquement avec le nom du produit (catégorie par défaut: ID 1).</div>
+            </div>
+            <div class="vb-help" id="reference_help">Sélectionnez une référence existante dans la liste.</div>
         </div>
 
 
@@ -79,39 +97,94 @@
 document.addEventListener('DOMContentLoaded', function() {
     const referenceSelect = document.getElementById('reference_id');
     const nameInput = document.querySelector('input[name="name"]');
+    const refExisting = document.getElementById('ref_existing');
+    const refNew = document.getElementById('ref_new');
+    const newReferenceFields = document.getElementById('new_reference_fields');
+    const referenceHelp = document.getElementById('reference_help');
+    const newReferenceCategory = document.getElementById('new_reference_category_id');
 
-    // Synchroniser le nom avec la référence sélectionnée
+    // Initialiser l'état au chargement de la page
+    function updateReferenceFields() {
+        if (refExisting.checked) {
+            referenceSelect.style.display = 'block';
+            referenceSelect.setAttribute('required', 'required');
+            referenceSelect.disabled = false; // S'assurer que le champ n'est pas désactivé
+            newReferenceFields.style.display = 'none';
+            nameInput.removeAttribute('required');
+            referenceHelp.textContent = 'Sélectionnez une référence existante dans la liste.';
+        } else if (refNew.checked) {
+            referenceSelect.style.display = 'none';
+            referenceSelect.removeAttribute('required');
+            referenceSelect.disabled = true; // Désactiver pour qu'il ne soit pas envoyé
+            newReferenceFields.style.display = 'block';
+            nameInput.setAttribute('required', 'required');
+            referenceHelp.textContent = 'La référence sera créée automatiquement avec le nom du produit (catégorie par défaut: ID 1).';
+        }
+    }
+
+    // Gérer le basculement entre référence existante et nouvelle référence
+    refExisting.addEventListener('change', updateReferenceFields);
+    refNew.addEventListener('change', updateReferenceFields);
+    
+    // Initialiser au chargement
+    updateReferenceFields();
+
+    // Synchroniser le nom avec la référence sélectionnée (mode existant)
     referenceSelect.addEventListener('change', function() {
         const selectedOption = this.options[this.selectedIndex];
         
         if (selectedOption.value) {
-            // Récupérer la référence depuis l'attribut data-name
             const referenceCode = selectedOption.getAttribute('data-name');
             
-            console.log('Référence sélectionnée:', {
-                value: selectedOption.value,
-                reference: referenceCode
-            });
-            
-            // Remplir automatiquement le nom avec la référence
             if (referenceCode) {
                 nameInput.value = referenceCode;
             }
         } else {
-            // Si aucune référence sélectionnée, vider le nom
             nameInput.value = '';
         }
     });
 
+
     // Validation du formulaire
     document.querySelector('form').addEventListener('submit', function(e) {
-        // Vérifier que tous les champs requis sont remplis
-        const reference = document.querySelector('select[name="reference_id"]').value;
+        const referenceMode = document.querySelector('input[name="reference_mode"]:checked').value;
         const magasin = document.querySelector('select[name="magasin_id"]').value;
         const quantity = document.querySelector('input[name="quantity"]').value;
         const price = document.querySelector('input[name="price"]').value;
 
-        if (!reference || !magasin || !quantity || !price) {
+        // Désactiver les champs non nécessaires avant la soumission pour éviter les problèmes de validation
+        if (referenceMode === 'existing') {
+            // Désactiver le champ de catégorie pour nouvelle référence
+            newReferenceCategory.disabled = true;
+            // S'assurer que le select de référence est activé
+            referenceSelect.disabled = false;
+        } else {
+            // Désactiver le select de référence existante
+            referenceSelect.disabled = true;
+            // S'assurer que le champ de catégorie est activé
+            newReferenceCategory.disabled = false;
+        }
+
+        // Valider selon le mode de référence
+        if (referenceMode === 'existing') {
+            const reference = referenceSelect.value;
+            if (!reference) {
+                e.preventDefault();
+                alert('Veuillez sélectionner une référence existante.');
+                return;
+            }
+        } else {
+            const productName = nameInput.value.trim();
+            
+            if (!productName) {
+                e.preventDefault();
+                alert('Veuillez entrer un nom de produit (il servira de référence).');
+                return;
+            }
+        }
+
+        // Valider les autres champs
+        if (!magasin || !quantity || !price) {
             e.preventDefault();
             alert('Veuillez remplir tous les champs obligatoires.');
             return;

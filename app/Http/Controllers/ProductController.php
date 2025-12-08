@@ -13,6 +13,7 @@ use App\Models\InvoiceProduct;
 use App\Models\Client;
 use App\Models\Fournisseur;
 use App\Models\FournisseurProduct;
+use App\Models\ReglementFacture; // Importer le modèle ReglementFacture
 use Illuminate\Support\Facades\Auth;
 
 class ProductController extends Controller
@@ -59,46 +60,240 @@ class ProductController extends Controller
 
     public function store(Request $request)
     {
-        $request->validate([
-            'name' => 'required|string|max:255',
-            'reference_id' => 'required|exists:product_references,id',
-            'magasin_id' => 'required|exists:magasins,id',
-            'quantity' => 'required|integer',
-            'price' => 'required|numeric',
-            'fournisseur' => 'nullable|string|max:80',
+        // Validation conditionnelle selon le mode de référence
+        $referenceMode = $request->input('reference_mode', 'existing');
+        
+        // Debug: logger les données reçues
+        \Log::info('Product creation request', [
+            'reference_mode' => $referenceMode,
+            'all_data' => $request->all()
         ]);
+        
+        if ($referenceMode === 'new') {
+            // Validation personnalisée pour new_reference_category_id
+            // On ne valide pas exists car on gère le cas où la catégorie n'existe pas
+            $request->validate([
+                'name' => 'required|string|max:255',
+                'new_reference_category_id' => 'nullable|integer',
+                'magasin_id' => 'required|exists:magasins,id',
+                'quantity' => 'required|integer|min:1',
+                'price' => 'required|numeric|min:0',
+                'fournisseur' => 'nullable|string|max:80',
+            ]);
+        } else {
+            $request->validate([
+                'name' => 'nullable|string|max:255',
+                'reference_id' => 'required|exists:product_references,id',
+                'magasin_id' => 'required|exists:magasins,id',
+                'quantity' => 'required|integer|min:1',
+                'price' => 'required|numeric|min:0',
+                'fournisseur' => 'nullable|string|max:80',
+            ]);
+        }
+
+        // Gérer la création ou la récupération de la référence
+        try {
+            if ($referenceMode === 'new') {
+                // Créer une nouvelle référence automatiquement avec le nom du produit
+                $productName = trim($request->name);
+                // Utiliser la catégorie fournie ou la catégorie par défaut (ID = 1)
+                $categoryId = !empty($request->new_reference_category_id) ? (int)$request->new_reference_category_id : 1;
+                
+                \Log::info('Tentative de création de référence', [
+                    'product_name' => $productName,
+                    'category_id_requested' => $categoryId,
+                    'new_reference_category_id_from_request' => $request->new_reference_category_id
+                ]);
+                
+                if (empty($productName)) {
+                    return redirect()->back()
+                        ->withInput()
+                        ->with('error', 'Le nom du produit est requis pour créer une nouvelle référence.');
+                }
+                
+                // Vérifier si la catégorie existe
+                $categoryExists = \App\Models\Category::find($categoryId);
+                if (!$categoryExists) {
+                    // Si la catégorie 1 n'existe pas, utiliser la première catégorie disponible
+                    $firstCategory = \App\Models\Category::first();
+                    if ($firstCategory) {
+                        $categoryId = $firstCategory->id;
+                        \Log::info('Catégorie par défaut (ID 1) non trouvée, utilisation de la première catégorie disponible', [
+                            'category_id_used' => $categoryId
+                        ]);
+                    } else {
+                        // Aucune catégorie n'existe, créer une catégorie par défaut
+                        \Log::warning('Aucune catégorie disponible, création d\'une catégorie par défaut', [
+                            'database' => config('database.connections.mysql.database')
+                        ]);
+                        try {
+                            $defaultCategory = \App\Models\Category::create([
+                                'name' => 'Divers',
+                                'description' => 'Catégorie par défaut créée automatiquement',
+                                'is_active' => true,
+                            ]);
+                            $categoryId = $defaultCategory->id;
+                            \Log::info('Catégorie par défaut créée automatiquement', [
+                                'category_id' => $categoryId
+                            ]);
+                        } catch (\Exception $e) {
+                            \Log::error('Impossible de créer une catégorie par défaut', [
+                                'error' => $e->getMessage(),
+                                'database' => config('database.connections.mysql.database')
+                            ]);
+                            return redirect()->back()
+                                ->withInput()
+                                ->with('error', 'Aucune catégorie n\'est disponible et impossible d\'en créer une. Veuillez d\'abord créer une catégorie manuellement.');
+                        }
+                    }
+                }
+                
+                // Vérifier si la référence existe déjà
+                $reference = Reference::where('reference', $productName)->first();
+                
+                if (!$reference) {
+                    try {
+                        // Créer la nouvelle référence avec le nom du produit et la catégorie par défaut
+                        $reference = Reference::create([
+                            'reference' => $productName,
+                            'categorie_id' => $categoryId,
+                        ]);
+                        \Log::info('Référence créée avec succès', [
+                            'reference' => $productName,
+                            'category_id' => $categoryId,
+                            'reference_id' => $reference->id
+                        ]);
+                    } catch (\Illuminate\Database\QueryException $e) {
+                        \Log::error('Erreur lors de la création de la référence', [
+                            'error' => $e->getMessage(),
+                            'code' => $e->getCode(),
+                            'sql' => $e->getSql(),
+                            'bindings' => $e->getBindings(),
+                            'database' => config('database.connections.mysql.database')
+                        ]);
+                        
+                        // Vérifier si c'est une erreur de contrainte de clé étrangère
+                        if ($e->getCode() == 23000 || str_contains($e->getMessage(), 'foreign key constraint')) {
+                            return redirect()->back()
+                                ->withInput()
+                                ->with('error', 'Erreur : La catégorie sélectionnée n\'existe pas dans la base de données. Veuillez vérifier que la table "categories" contient des données.');
+                        }
+                        
+                        // Autre erreur
+                        return redirect()->back()
+                            ->withInput()
+                            ->with('error', 'Erreur lors de la création de la référence : ' . $e->getMessage());
+                    }
+                } else {
+                    // Si la référence existe déjà, utiliser la référence existante
+                    \Log::info('Référence existante utilisée', [
+                        'reference' => $productName,
+                        'reference_id' => $reference->id
+                    ]);
+                }
+                
+                $referenceId = $reference->id;
+            } else {
+                // Utiliser la référence existante
+                if (empty($request->reference_id)) {
+                    return redirect()->back()
+                        ->withInput()
+                        ->with('error', 'Veuillez sélectionner une référence existante.');
+                }
+                
+                $reference = Reference::find($request->reference_id);
+
+                if (!$reference) {
+                    return redirect()->back()
+                        ->withInput()
+                        ->with('error', 'Référence introuvable.');
+                }
+
+                $referenceId = $request->reference_id;
+                $productName = Product::where('reference_id', $referenceId)
+                                      ->orderByDesc('id')
+                                      ->value('name') ?? $reference->reference;
+                
+                // Utiliser le nom fourni s'il existe, sinon utiliser celui par défaut
+                if ($request->name) {
+                    $productName = $request->name;
+                }
+            }
+        } catch (\Exception $e) {
+            \Log::error('Erreur lors de la création/récupération de la référence', [
+                'error' => $e->getMessage(),
+                'trace' => $e->getTraceAsString()
+            ]);
+            
+            return redirect()->back()
+                ->withInput()
+                ->with('error', 'Une erreur est survenue lors de la création de la référence: ' . $e->getMessage());
+        }
 
         // Vérifier si le produit existe déjà dans ce magasin
-        $product = Product::where('name', $request->name)
+        $product = Product::where('reference_id', $referenceId)
                           ->where('magasin_id', $request->magasin_id)
                           ->first();
         
         if ($product) {
             // Mettre à jour la quantité et le prix du produit existant dans ce magasin
+            $product->name = $productName;
             $product->quantity += $request->quantity;
             $product->price = $request->price; // Mettre à jour le prix
             $product->save();
         } else {
             // Créer un nouveau produit pour ce magasin
-            $product = Product::create([
-                'name' => $request->name,
-                'reference_id' => $request->reference_id,
-                'magasin_id' => $request->magasin_id,
-                'quantity' => $request->quantity,
-                'price' => $request->price,
-                'fournisseur' => $request->fournisseur,
-            ]);
+            try {
+                $product = Product::create([
+                    'name' => $productName,
+                    'reference_id' => $referenceId,
+                    'category_id' => $reference->categorie_id, // Utiliser la catégorie de la référence
+                    'magasin_id' => $request->magasin_id,
+                    'quantity' => $request->quantity,
+                    'price' => $request->price,
+                    'fournisseur' => $request->fournisseur,
+                ]);
+                \Log::info('Produit créé avec succès', [
+                    'product_id' => $product->id,
+                    'name' => $productName,
+                    'reference_id' => $referenceId
+                ]);
+            } catch (\Exception $e) {
+                \Log::error('Erreur lors de la création du produit', [
+                    'error' => $e->getMessage(),
+                    'trace' => $e->getTraceAsString(),
+                    'data' => [
+                        'name' => $productName,
+                        'reference_id' => $referenceId,
+                        'magasin_id' => $request->magasin_id
+                    ]
+                ]);
+                return redirect()->back()
+                    ->withInput()
+                    ->with('error', 'Erreur lors de la création du produit : ' . $e->getMessage());
+            }
         }
 
         // Enregistrer l'historique d'entrée avec product_name
-        History::create([
-            'product_name' => $product->name,
-            'type' => 'entré',
-            'quantity' => $request->quantity,
-            'user_name' => Auth::user()->name, // Enregistrer le nom de l'utilisateur connecté
-        ]);
+        try {
+            History::create([
+                'product_name' => $product->name,
+                'type' => 'entré',
+                'quantity' => $request->quantity,
+                'user_name' => Auth::user()->name, // Enregistrer le nom de l'utilisateur connecté
+            ]);
+        } catch (\Exception $e) {
+            \Log::warning('Erreur lors de la création de l\'historique (non bloquant)', [
+                'error' => $e->getMessage()
+            ]);
+        }
 
-        return redirect()->back()->with('success', 'Produit ajouté ou mis à jour avec succès.');
+        $message = 'Produit ajouté ou mis à jour avec succès.';
+        if ($referenceMode === 'new') {
+            $message .= ' Nouvelle référence créée : ' . $reference->reference;
+        }
+
+        return redirect()->back()->with('success', $message);
     }
 
 
@@ -256,9 +451,10 @@ public function decrement(Request $request)
     public function edit($id)
     {
         $product = Product::with(['category', 'reference'])->find($id);
+        $magasins = Magasin::all();
 
         if ($product) {
-            return view('products.edit', compact('product'));
+            return view('products.edit', compact('product', 'magasins'));
         } else {
             return redirect()->route('products.index')->with('error', 'Produit non trouvé.');
         }
@@ -269,7 +465,7 @@ public function decrement(Request $request)
         $request->validate([
             'name' => 'required|string|max:255',
             'reference_id' => 'required|exists:product_references,id',
-            'category_id' => 'required|exists:categories,id',
+            'magasin_id' => 'required|exists:magasins,id',
             'quantity' => 'required|integer',
             'price' => 'required|numeric',
         ]);
@@ -279,21 +475,31 @@ public function decrement(Request $request)
         if ($product) {
             $product->name = $request->name;
             $product->reference_id = $request->reference_id;
-            $product->category_id = $request->category_id;
+            $product->magasin_id = $request->magasin_id;
             $product->quantity = $request->quantity;
             $product->price = $request->price;
+            
+            // Récupérer category_id depuis la référence si disponible
+            if ($request->reference_id) {
+                $reference = Reference::find($request->reference_id);
+                if ($reference && $reference->categorie_id) {
+                    $product->category_id = $reference->categorie_id;
+                }
+            }
+            
             $product->save();
+            
             if(Auth::user()->role === 'Admin'){
-                return redirect()->route('dashboard')->with('success', 'Produit mis à jour avec succès.');
+                return redirect()->route('dashboard')->with('success', 'Produit mis à jour avec succès.')->with('active_tab', 'stock');
             }
             elseif(Auth::user()->role === 'Vendeur'){
-                return redirect()->route('products.index')->with('success', 'Produit mis à jour avec');
+                return redirect()->route('vendeur.dashboard')->with('success', 'Produit mis à jour avec succès.')->with('active_tab', 'stock');
             }
             else{
-                return redirect()->route('gestionnaire.dashboard')->with('success', 'Produit mis à jour avec');
+                return redirect()->route('gestionnaire.dashboard')->with('success', 'Produit mis à jour avec succès.')->with('active_tab', 'stock');
             }
         } else {
-            return redirect()->route('products.index')->with('error', 'Produit non trouvé.');
+            return redirect()->route('dashboard')->with('error', 'Produit non trouvé.')->with('active_tab', 'stock');
         }
     }
 
@@ -615,17 +821,36 @@ public function decrement(Request $request)
             
             $invoice->save();
 
-            // Créer un historique de paiement
-            History::create([
-                'action' => 'credit_payment',
-                'description' => 'Règlement de crédit - Facture #' . $invoice->id,
-                'amount' => $request->payment_amount,
-                'user_name' => auth()->user()->name ?? 'Système',
-                'details' => json_encode([
+            // Créer un enregistrement de règlement de facture
+            try {
+                \Log::info('Tentative de création de règlement de facture', [
                     'invoice_id' => $invoice->id,
-                    'remaining_amount' => $invoice->remaining_amount
-                ])
-            ]);
+                    'amount' => $request->payment_amount,
+                    'remaining_amount' => $invoice->remaining_amount,
+                    'user_name' => auth()->user()->name ?? 'Système',
+                ]);
+                
+                $reglement = ReglementFacture::create([
+                    'invoice_id' => $invoice->id,
+                    'amount' => $request->payment_amount,
+                    'remaining_amount' => $invoice->remaining_amount,
+                    'user_name' => auth()->user()->name ?? 'Système',
+                    'description' => 'Règlement de crédit - Facture #' . $invoice->id,
+                ]);
+                
+                \Log::info('Règlement de facture créé avec succès', [
+                    'reglement_id' => $reglement->id,
+                    'invoice_id' => $reglement->invoice_id,
+                ]);
+            } catch (\Exception $e) {
+                \Log::error('Erreur lors de la création du règlement de facture', [
+                    'error' => $e->getMessage(),
+                    'trace' => $e->getTraceAsString(),
+                    'invoice_id' => $invoice->id,
+                    'amount' => $request->payment_amount,
+                ]);
+                // Ne pas bloquer le processus si l'enregistrement du règlement échoue
+            }
 
             // Retourner les données du paiement pour le modal
             $response = [
@@ -788,6 +1013,45 @@ public function decrement(Request $request)
                 }
             }
 
+            // Logique de décrémentation intelligente
+            $originalTotal = $originalInvoice->total;
+            $originalAmountPaid = $originalInvoice->amount_paid;
+            $originalRemainingAmount = $originalInvoice->remaining_amount;
+            
+            // Décrémenter le total
+            $originalInvoice->total = max(0, $originalTotal - $totalReturn);
+            
+            if ($totalReturn > $originalAmountPaid && $totalReturn <= $originalRemainingAmount) {
+                // Cas spécial : retour > montant payé ET retour <= reliquat
+                // Décrémenter d'abord le reliquat, puis le montant payé si nécessaire
+                $remainingAfterReturn = $originalRemainingAmount - $totalReturn;
+                $originalInvoice->remaining_amount = max(0, $remainingAfterReturn);
+                // Le montant payé reste inchangé dans ce cas
+            } elseif ($totalReturn > $originalAmountPaid && $totalReturn > $originalRemainingAmount) {
+                // Cas : retour > montant payé ET retour > reliquat
+                // Décrémenter d'abord le reliquat, puis le montant payé
+                $remainingAfterReturn = 0; // Le reliquat est épuisé
+                $excessReturn = $totalReturn - $originalRemainingAmount;
+                $originalInvoice->remaining_amount = 0;
+                $originalInvoice->amount_paid = max(0, $originalAmountPaid - $excessReturn);
+            } else {
+                // Cas normal : retour <= montant payé
+                // Décrémenter seulement le montant payé
+                $originalInvoice->amount_paid = max(0, $originalAmountPaid - $totalReturn);
+                // Le reliquat reste inchangé
+            }
+            
+            // Mettre à jour le statut de paiement
+            if ($originalInvoice->remaining_amount <= 0) {
+                $originalInvoice->payment_status = 'paid';
+            } elseif ($originalInvoice->amount_paid > 0) {
+                $originalInvoice->payment_status = 'partial';
+            } else {
+                $originalInvoice->payment_status = 'unpaid';
+            }
+            
+            $originalInvoice->save();
+
             // Créer un historique
             History::create([
                 'user_name' => auth()->user()->name ?? 'Système',
@@ -801,7 +1065,13 @@ public function decrement(Request $request)
                     'original_invoice_id' => $originalInvoice->id,
                     'return_invoice_id' => $returnInvoice->id,
                     'return_type' => 'credit',
-                    'products_count' => count($products)
+                    'products_count' => count($products),
+                    'original_invoice_updated' => [
+                        'old_amount_paid' => $originalInvoice->amount_paid + $totalReturn,
+                        'new_amount_paid' => $originalInvoice->amount_paid,
+                        'new_remaining_amount' => $originalInvoice->remaining_amount,
+                        'new_payment_status' => $originalInvoice->payment_status
+                    ]
                 ])
             ]);
 

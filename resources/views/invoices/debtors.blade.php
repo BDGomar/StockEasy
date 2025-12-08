@@ -216,6 +216,12 @@
         }
         
         /* Styles pour les boutons d'action */
+        .action-buttons-wrapper {
+            margin: 0 20px 10px 20px;
+            position: relative;
+            z-index: 5;
+        }
+        
         .action-buttons {
             display: flex;
             justify-content: center;
@@ -231,6 +237,7 @@
             font-weight: 500;
             transition: all 0.3s ease;
             box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            pointer-events: auto !important;
         }
         
         .action-buttons .btn:hover {
@@ -326,9 +333,20 @@
         }
     </style>
 
+    <div class="action-buttons-wrapper">
+        <div class="action-buttons" style="margin-bottom: 20px; text-align: center; padding: 15px; background-color: #f8f9fa; border: 1px solid #dee2e6; border-radius: 5px;">
+            <button id="printDebtorsBtn" type="button" class="btn btn-primary" style="margin-right: 15px; padding: 10px 20px; font-size: 14px; pointer-events: auto !important; z-index: 1000 !important; position: relative;" onclick="console.log('Clic sur printDebtorsBtn'); if (typeof window.printDebtorsTable === 'function') { window.printDebtorsTable(); } else { console.error('printDebtorsTable non disponible'); window.print(); }">
+                <i class="fas fa-print"></i> Imprimer
+            </button>
+            <button id="exportDebtorsBtn" type="button" class="btn btn-success" style="padding: 10px 20px; font-size: 14px; pointer-events: auto !important; z-index: 1000 !important; position: relative;" onclick="console.log('Clic sur exportDebtorsBtn'); if (typeof window.exportDebtorsToExcel === 'function') { window.exportDebtorsToExcel(); } else { console.error('exportDebtorsToExcel non disponible'); alert('Fonction d\'export indisponible.'); }">
+                <i class="fas fa-file-excel"></i> Exporter Excel
+            </button>
+        </div>
+    </div>
+
     <div class="debtors-container">
         <div class="header">
-            <div class="title">ENERGIE KOANDA VENTE</div>
+            <div class="title">Mecanic phone</div>
             <div>Proposition de paiement</div>
         </div>
         
@@ -350,14 +368,6 @@
             </div>
         </div>
         
-        <div class="action-buttons" style="margin-bottom: 20px; text-align: center; padding: 15px; background-color: #f8f9fa; border: 1px solid #dee2e6; border-radius: 5px;">
-            <button onclick="printDebtorsTable()" class="btn btn-primary" style="margin-right: 15px; padding: 10px 20px; font-size: 14px;">
-                <i class="fas fa-print"></i> Imprimer
-            </button>
-            <button onclick="exportDebtorsToExcel()" class="btn btn-success" style="padding: 10px 20px; font-size: 14px;">
-                <i class="fas fa-file-excel"></i> Exporter Excel
-            </button>
-        </div>
                     @if($debtors->count() > 0)
             <table class="debtors-proposition" id="debtorsTable">
                                 <thead>
@@ -448,7 +458,7 @@
 
 
 <!-- Modal pour afficher les factures d'un client -->
-<div class="modal fade" id="clientInvoicesModal" tabindex="-1" role="dialog">
+<div class="modal fade" id="clientInvoicesModal" tabindex="-1" role="dialog" style="display: none !important; pointer-events: none !important;">
     <div class="modal-dialog modal-lg" role="document">
         <div class="modal-content">
             <div class="modal-header">
@@ -477,4 +487,36 @@
     
     // Les fonctions d'impression et d'export Excel sont maintenant dans dashboard-common.js
     // printDebtorsTable() et exportDebtorsToExcel() sont disponibles globalement
+    
+    // Vérifier que les fonctions sont disponibles après chargement
+    document.addEventListener('DOMContentLoaded', function() {
+        console.log('✅ Vue debtors chargée');
+        console.log('printDebtorsTable disponible:', typeof window.printDebtorsTable === 'function');
+        console.log('exportDebtorsToExcel disponible:', typeof window.exportDebtorsToExcel === 'function');
+        
+        // Vérifier que les boutons existent
+        const printBtn = document.getElementById('printDebtorsBtn');
+        const exportBtn = document.getElementById('exportDebtorsBtn');
+        console.log('Bouton print trouvé:', !!printBtn);
+        console.log('Bouton export trouvé:', !!exportBtn);
+        
+        if (printBtn) {
+            console.log('onclick du bouton print:', printBtn.getAttribute('onclick'));
+        }
+        if (exportBtn) {
+            console.log('onclick du bouton export:', exportBtn.getAttribute('onclick'));
+        }
+    });
+    
+    // Vérifier aussi après un court délai au cas où le contenu serait chargé dynamiquement
+    setTimeout(function() {
+        const printBtn = document.getElementById('printDebtorsBtn');
+        const exportBtn = document.getElementById('exportDebtorsBtn');
+        if (printBtn && exportBtn) {
+            console.log('✅ Boutons vérifiés après délai - onclick présents:', {
+                print: !!printBtn.getAttribute('onclick'),
+                export: !!exportBtn.getAttribute('onclick')
+            });
+        }
+    }, 500);
 </script>

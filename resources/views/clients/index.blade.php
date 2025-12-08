@@ -110,8 +110,8 @@
 </div>
 
 <!-- Scripts -->
-<script src="https://code.jquery.com/jquery-3.7.0.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="{{ asset('vendor/jquery/jquery-3.7.0.min.js') }}"></script>
+<script src="{{ asset('vendor/xlsx/xlsx.full.min.js') }}"></script>
 
 <script>
     function goBack() {
